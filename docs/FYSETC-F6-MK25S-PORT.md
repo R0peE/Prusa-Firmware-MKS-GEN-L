@@ -448,3 +448,13 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - GitHub Actions run 55, source commit `0c175e799ec437afb73dd0d55a2a4291bdeaebc3`, passed the English target and all selected language variants: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52957199753
 - GitHub Actions run 56, documentation commit `79088c54cfa13918492e61d032d9305f15f2dff0`, passed the English target and all selected language variants: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52957216205
 - These results establish compile and artifact-workflow success for the corresponding commits; they are not hardware validation.
+
+
+
+## Runtime audit: startup GPIO and timer output states
+
+- `setup_killpin()` configures the F6 kill input D41 as input with pull-up. LCD initialization similarly configures the encoder inputs and SD-detect D49 with pull-up; the SD detect logic is active-low. The selected digital IR filament sensor is initialized later in startup on D62 with its pull-up enabled.
+- `soft_pwm_init()` configures the hotend heater D5, bed heater D8 and part-cooling fan D44 as outputs. On an AVR reset their output latches start low; the software-PWM state starts at zero and the heater PID targets are zero unless a later command requests heat. This is the source-level startup expectation, not a measured power-on waveform.
+- `timer4_init()` configures the beeper D37 and the F6 hotend-fan D45 as outputs. Timer4 compare outputs are initialized disconnected; the F6 fan path subsequently uses direct GPIO on D45, so Timer4C/OC4C cannot drive D8. The temperature manager configures Timer5 in CTC mode and explicitly disconnects compare outputs A/B and, through the F6 `TEMP_TIM_DISABLE_COMC` option, channel C. This preserves D44/D45 as GPIO/software-PWM outputs rather than letting Timer5 hardware compare logic take ownership.
+- F6 has no active `PS_ON_PIN`, `SUICIDE_PIN` or `CONTROLLERFAN_PIN`; `setup_powerhold()` therefore does not configure a PSU latch or switch the external supply. D41 kill input is a firmware stop/reset request, not a mains/DC disconnect.
+- No active duplicate assignment or timer ownership conflict was identified in the startup paths reviewed. Physical output polarity, MOSFET behavior, connector mapping and power-up transients remain unverified on the F6 V1.4 board. Before connecting heaters, verify D5/D8 remain inactive at reset and idle, and verify D44/D45 and D37 independently with safe loads.
