@@ -6,6 +6,7 @@
 #include "mesh_bed_calibration.h"
 #include "mesh_bed_leveling.h"
 #include "stepper.h"
+#include "planner.h"
 #include "ultralcd.h"
 #include "temperature.h"
 
