@@ -553,44 +553,8 @@ These findings are source-level behaviour checks. They do not establish safe har
 These checks have not been performed on the physical F6 printer. CI compilation does not validate motion-state recovery or physical stop timing.
 
 
-### G28 interruption handling
+### Homing interruption limitation identified
 
-- The standalone/non-TMC `homeaxis()` path now checks `planner_aborted` after every synchronized homing move and returns failure immediately. An X/Y axis is marked known only after its final post-home move completes; Z is marked known only after its final approach completes.
-- G28 checks the result of each axis-homing operation and checks synchronized quick-home, safe-positioning and final moves. It does not continue to assign home coordinates after an interrupted move.
-- The G28 abort cleanup restores the saved feedrate/feedmultiply and original endstop-enable state, disables mesh leveling rather than trusting a partially interrupted calibration transform, reads the actual XYZ stepper positions, restores the XY world-correction matrix, and synchronizes the planner to that position. It then invalidates all XYZ known-position flags and clears `homing_flag`.
-- If the initial Z safety lift is interrupted before G28 changes coordinate transforms or endstop-move settings, G28 invalidates all XYZ positions and clears `homing_flag` without attempting the later homing sequence.
-- After any interrupted G28, resolve the cause, inspect endstop/probe state, and perform a fresh supervised homing sequence before relying on coordinates. Mesh leveling is left inactive and must be re-established through the normal calibration/mesh procedure.
-- This change covers the F6 standalone/non-TMC homing path. The separate `home_xy()` helper used by the M45 XYZ-calibration flow is still a distinct interruption path and remains under review.
-
-
-## M45 calibration interruption handling
-
-Source-reviewed and build-checked on the FYSETC F6 feature branch. This is firmware-path coverage; it does not replace supervised hardware validation.
-
-- `home_xy()` now returns success/failure and stops immediately if either X or Y `homeaxis()` reports an interrupted move. Both M45 homing phases check the result rather than continuing with stale coordinates.
-- M45 saves the original endstop-enable state and feed multiplier before changing the coordinate transform. It checks the planner-abort flag after transform reversion, the initial Z lift, XY homing, synchronized positioning, bed-offset/skew measurement, fine adjustment, reference sampling and final clearance moves.
-- The shared interrupted-motion cleanup restores the feed multiplier and endstop state, disables mesh leveling conservatively, reads physical XYZ stepper positions, reloads the stored world-to-machine transform, resynchronizes the planner, invalidates all XYZ known-position flags and clears stale endstop-hit state. M45 additionally restores LCD updates and balances its backlight / driver-power wrappers.
-- The bed-calibration movement helpers refuse to enqueue further planner moves once an abort is pending. The Z induction search takes its normal local error path on abort so it restores its endstop and bed-PWM state.
-- The primary bed offset/skew scan and fine-adjustment scan return a scan-failed result on abort. The fine-adjustment abort path restores endstop state without writing the identity matrix over the previously stored calibration.
-- The primary skew/offset fit is also checked for an abort immediately after calculation and before activating or writing its matrix to EEPROM. An interrupted scan therefore cannot persist a partially accepted fit.
-- Z-reference mesh sampling stops before writing the EEPROM reference table if any measurement move or Z homing is interrupted. Previously completed, fully measured calibration data is not treated as partial merely because the subsequent safe-clearance move is interrupted.
-- The NEW_XYZCAL direct-step engine now polls the volatile planner-abort flag during its per-step loop. The measurement-entry routine also refuses to disable the normal stepper interrupt if the initial synchronization was aborted; after a direct-step abort, the leave routine resynchronizes the planner from the actual step counters.
-- The direct-step acceleration, deceleration and scan loops stop at step boundaries when an abort is observed. Their software step counters are advanced only for pulses actually issued, and the 32×32 PINDA scan is discarded immediately if interrupted rather than being processed as a valid calibration image.
-- A manual-dialog cancel/timeout is distinct from a planner abort. It follows the ordinary M45 exit path, restoring LCD updates, feed multiplier and endstop state; it does not mark calibration successful.
-- The M45 caller checks the manual Z-alignment result after the dialog and treats a failed Z-reference sampling stage as calibration failure; it cannot set the final calibration-success status after an aborted or failed sample.
-
-After an interrupted M45, XYZ position is deliberately untrusted. Perform a fresh, supervised homing sequence before any coordinate-dependent motion or printing. Do not treat a successful compile as proof of endstop polarity, motor direction, SuperPINDA response or mechanical alignment.
-
-CI verification note: GitHub Actions run 109 passed the F6 English build, all selected language variants, the MKS GEN L regression target and HEX upload for commit `524f3427`. The subsequent M45 UI-result follow-up is committed after that run and still needs a fresh CI run before it can be called build-verified.
-
-
-## LCD self-test interruption handling
-
-- The standalone-driver axis sweep checks the planner-abort flag after each synchronized move and before queuing the next step. It returns immediately on interruption rather than simulating the tested axis as homed.
-- The pulley belt check and endstop check also stop after an aborted synchronized move. The pulley check restores any legacy PWM motor-current setting before returning on abort.
-- The self-test caller distinguishes an interrupted motion test from an ordinary failed component check. It skips the normal failure screen and does not set the self-test calibration status.
-- Interrupted self-test cleanup reads physical XYZ stepper positions, restores the stored world-to-machine transform, disables mesh leveling conservatively, resynchronizes the planner, invalidates all XYZ known-position flags and clears stale endstop/homing state.
-- LCD updates and the backlight / driver-power wrappers are restored. Motors are deliberately left energized after an interrupted self-test; they are not automatically disabled while the axes are at an unknown position.
-- The first-run wizard recognizes the planner-abort flag separately from a failed self-test or failed M45 calibration. It exits without clearing the wizard-active state, so the unfinished step remains pending for the next wizard entry. An abort during the Z-calibration follow-up lift is handled the same way, before filament unload/load steps can begin.
-
-After an interrupted self-test, treat XYZ as unknown and perform fresh, supervised homing before coordinate-dependent movement or printing. This implementation is compile-verified, not a substitute for checking endstop polarity, motor direction and mechanical travel on the actual machine.
+- The G28 implementation sets `homing_flag` before its homing sequence and clears it only on the normal exit path. Its internal synchronized moves do not consistently test `planner_aborted` before continuing with subsequent homing operations.
+- Therefore, a stop or thermal interruption during G28 may leave homing-related state or position assumptions requiring further review. This is separate from the G80 abort cleanup fixed above. No speculative G28 control-flow change was made in this pass because safely unwinding homing also requires restoring the temporarily disabled mesh transform, endstop state, feedrate state and known-position flags.
+- Treat an interrupted G28 as an invalid-position event: do not continue printing or calibration. Resolve the cause, inspect endstop/probe state, and perform a fresh supervised homing sequence before relying on coordinates.
