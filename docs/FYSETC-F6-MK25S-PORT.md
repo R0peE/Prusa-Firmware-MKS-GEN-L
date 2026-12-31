@@ -578,3 +578,5 @@ Source-reviewed and build-checked on the FYSETC F6 feature branch. This is firmw
 - The M45 caller checks the manual Z-alignment result after the dialog and treats a failed Z-reference sampling stage as calibration failure; it cannot set the final calibration-success status after an aborted or failed sample.
 
 After an interrupted M45, XYZ position is deliberately untrusted. Perform a fresh, supervised homing sequence before any coordinate-dependent motion or printing. Do not treat a successful compile as proof of endstop polarity, motor direction, SuperPINDA response or mechanical alignment.
+
+CI verification note: GitHub Actions run 109 passed the F6 English build, all selected language variants, the MKS GEN L regression target and HEX upload for commit `524f3427`. The subsequent M45 UI-result follow-up is committed after that run and still needs a fresh CI run before it can be called build-verified.
