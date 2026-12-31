@@ -57,6 +57,23 @@
   #define _AUTO_FAN_PINS
 #endif
 
+// Protect safety- and state-critical inputs from M42/M226 pin overrides.
+#if defined(IR_SENSOR_PIN) && IR_SENSOR_PIN > -1
+  #define _IR_SENSOR_PINS IR_SENSOR_PIN,
+#else
+  #define _IR_SENSOR_PINS
+#endif
+#if defined(KILL_PIN) && KILL_PIN > -1
+  #define _KILL_PINS KILL_PIN,
+#else
+  #define _KILL_PINS
+#endif
+#if defined(SDCARDDETECT) && SDCARDDETECT > -1
+  #define _SDCARD_DETECT_PINS SDCARDDETECT,
+#else
+  #define _SDCARD_DETECT_PINS
+#endif
+
 #ifdef X_STOP_PIN
   #if X_HOME_DIR < 0
     #define X_MIN_PIN X_STOP_PIN
@@ -101,6 +118,7 @@
 
 #define SENSITIVE_PINS {0, 1, X_STEP_PIN, X_DIR_PIN, X_ENABLE_PIN, X_MIN_PIN, X_MAX_PIN, Y_STEP_PIN, Y_DIR_PIN, Y_ENABLE_PIN, Y_MIN_PIN, Y_MAX_PIN, Z_STEP_PIN, Z_DIR_PIN, Z_ENABLE_PIN, Z_MIN_PIN, Z_MAX_PIN, PS_ON_PIN, \
                         HEATER_BED_PIN, FAN_PIN, _AUTO_FAN_PINS \
+                        _IR_SENSOR_PINS _KILL_PINS _SDCARD_DETECT_PINS \
                         _E0_PINS _E1_PINS _E2_PINS             \
                         analogInputToDigitalPin(TEMP_0_PIN), analogInputToDigitalPin(TEMP_1_PIN), analogInputToDigitalPin(TEMP_2_PIN), analogInputToDigitalPin(TEMP_BED_PIN) }
 
