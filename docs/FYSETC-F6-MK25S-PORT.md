@@ -249,8 +249,8 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 
 - The F6 variant defines SUPERPINDA_SUPPORT but does not define PINDA_THERMISTOR or PINDA_TEMP_COMP. The ADC mask therefore remains limited to hotend ADC12 and bed ADC15; no probe thermistor is sampled, and the unsupported SuperPINDA temperature-compensation override is not exposed in the LCD menu.
 - The EEPROM_PINDA_TEMP_COMPENSATION field remains allocated for shared EEPROM-layout compatibility, but the F6 target does not use it as a runtime override.
-- The legacy no-PINDA-thermistor G76 implementation remains in the common source and uses bed-temperature-based probe compensation data. It is not part of the automatic fresh-printer wizard sequence. Do not run G76 on the F6 build unless its intended behavior with the actual SuperPINDA has been explicitly reviewed and validated; the SuperPINDA has internal temperature compensation and does not provide a thermistor output.
-- F6 defines DISABLE_PINDA_TEMP_COMPENSATION. This excludes the legacy thermistor-less G80 preheat/retry sequence and post-mesh application of bed-temperature-based PINDA Z offsets. Existing EEPROM_TEMP_CAL_ACTIVE and EEPROM_PROBE_TEMP_SHIFT values are ignored by F6; the EEPROM fields remain allocated so the common layout is unchanged.
+- F6 defines DISABLE_PINDA_TEMP_COMPENSATION. This excludes the legacy thermistor-less G80 preheat/retry sequence and post-mesh application of bed-temperature-based PINDA Z offsets. It also removes the G75/G76 temperature-interpolation/calibration G-code cases and their LCD helper entry points from the F6 build. The M861 table-management command is already compiled only for PINDA_THERMISTOR builds, which F6 does not enable.
+- Existing EEPROM_TEMP_CAL_ACTIVE and EEPROM_PROBE_TEMP_SHIFT fields remain allocated and initialized for shared EEPROM-layout compatibility, but the F6 runtime does not read or apply their legacy bed-temperature compensation values. The SuperPINDA has internal temperature compensation and no thermistor output.
 
 ### Current conclusions
 
