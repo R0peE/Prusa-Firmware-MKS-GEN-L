@@ -2459,7 +2459,6 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
 {
 	// Flag for the display update routine and to disable the print cancelation during homing.
 	st_synchronize();
-        if (planner_aborted) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
 	homing_flag = true;
 
 #if 0
@@ -2481,11 +2480,20 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
 	//if we are homing all axes, first move z higher to protect heatbed/steel sheet
 	if (home_all_axes) {
         raise_z_above(MESH_HOME_Z_SEARCH);
+        if (planner_aborted) {
+            axis_known_position[X_AXIS] = false;
+            axis_known_position[Y_AXIS] = false;
+            axis_known_position[Z_AXIS] = false;
+            homing_flag = false;
+            return;
+        }
 	}
 
       // Reset world2machine_rotation_and_skew and world2machine_shift, therefore
       // the planner will not perform any adjustments in the XY plane.
       // Wait for the motors to stop and update the current position with the absolute values.
+      bool original_endstops_state = enable_endstops(true);
+      int l_feedmultiply = setup_for_endstop_move();
       world2machine_revert_to_uncorrected();
       if (planner_aborted) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
 
@@ -2502,9 +2510,6 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
       // Reset baby stepping to zero, if the babystepping has already been loaded before.
       if (home_z)
         babystep_undo();
-
-      bool original_endstops_state = enable_endstops(true);
-      int l_feedmultiply = setup_for_endstop_move();
 
       set_destination_to_current();
       feedrate = 0.0;
@@ -2556,18 +2561,20 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
 #ifdef TMC2130
       if(home_x)
 	  {
-		if (!calib)
-			if (!homeaxis(X_AXIS)) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
-		else
-			tmc2130_home_calibrate(X_AXIS);
+		if (!calib) {
+            if (!homeaxis(X_AXIS)) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
+        } else {
+            tmc2130_home_calibrate(X_AXIS);
+        }
 	  }
 
       if(home_y)
 	  {
-		if (!calib)
-	        if (!homeaxis(Y_AXIS)) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
-		else
-			tmc2130_home_calibrate(Y_AXIS);
+		if (!calib) {
+            if (!homeaxis(Y_AXIS)) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
+        } else {
+            tmc2130_home_calibrate(Y_AXIS);
+        }
 	  }
 #else //TMC2130
       if(home_x) if (!homeaxis(X_AXIS)) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
@@ -2585,6 +2592,7 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
           if(home_z) {
             #ifdef MESH_BED_LEVELING  // If Mesh bed leveling, move X&Y to safe position for home
               raise_z_above(MESH_HOME_Z_SEARCH);
+              if (planner_aborted) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
               if (!axis_known_position[X_AXIS]) if (!homeaxis(X_AXIS)) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
               if (!axis_known_position[Y_AXIS]) if (!homeaxis(Y_AXIS)) { cleanup_aborted_g28(l_feedmultiply, original_endstops_state); return; }
               // 1st mesh bed leveling measurement point, corrected.
