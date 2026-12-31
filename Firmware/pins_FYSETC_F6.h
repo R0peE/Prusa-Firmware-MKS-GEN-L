@@ -26,24 +26,25 @@
 #define X_MIN_PIN           63
 #define X_MAX_PIN           -1 //default 64
 #define X_ENABLE_PIN        38
-#define X_MS1_PIN           71
-#define X_MS2_PIN           72
+// Driver microstepping is selected by the F6 socket jumpers, not firmware GPIO.
+#define X_MS1_PIN           -1
+#define X_MS2_PIN           -1
 
 #define Y_STEP_PIN          60
 #define Y_DIR_PIN           61
 #define Y_MIN_PIN           14
 #define Y_MAX_PIN           -1 //default 15
 #define Y_ENABLE_PIN        56
-#define Y_MS1_PIN           73
-#define Y_MS2_PIN           75
+#define Y_MS1_PIN           -1
+#define Y_MS2_PIN           -1
 
 #define Z_STEP_PIN          43
 #define Z_DIR_PIN           48
 #define Z_MIN_PIN           12
 #define Z_MAX_PIN           -1 // default 9
 #define Z_ENABLE_PIN        58
-#define Z_MS1_PIN           78
-#define Z_MS2_PIN           79
+#define Z_MS1_PIN           -1
+#define Z_MS2_PIN           -1
 
 #define HEATER_BED_PIN       8
 #define TEMP_BED_PIN         15 //A15
@@ -67,8 +68,8 @@
 #define E0_STEP_PIN         26
 #define E0_DIR_PIN          28
 #define E0_ENABLE_PIN       24
-#define E0_MS1_PIN          76
-#define E0_MS2_PIN          77
+#define E0_MS1_PIN          -1
+#define E0_MS2_PIN          -1
 
 
 #define SDPOWER             -1
