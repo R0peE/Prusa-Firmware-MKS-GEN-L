@@ -1646,6 +1646,9 @@ void temp_mgr_init()
         // output mode = 00 (disconnected)
         TCCRxA &= ~(3<<COMxA0);
         TCCRxA &= ~(3<<COMxB0);
+#ifdef TEMP_TIM_DISABLE_COMC
+        TCCRxA &= ~(3<<COMxC0);
+#endif
 
         // x/256 prescaler
         TCCRxB |=  (1<<CSx2);
