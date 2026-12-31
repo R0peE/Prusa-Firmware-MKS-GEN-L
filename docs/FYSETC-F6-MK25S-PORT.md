@@ -591,5 +591,6 @@ CI verification note: GitHub Actions run 109 passed the F6 English build, all se
 - The self-test caller distinguishes an interrupted motion test from an ordinary failed component check. It skips the normal failure screen and does not set the self-test calibration status.
 - Interrupted self-test cleanup reads physical XYZ stepper positions, restores the stored world-to-machine transform, disables mesh leveling conservatively, resynchronizes the planner, invalidates all XYZ known-position flags and clears stale endstop/homing state.
 - LCD updates and the backlight / driver-power wrappers are restored. Motors are deliberately left energized after an interrupted self-test; they are not automatically disabled while the axes are at an unknown position.
+- The first-run wizard recognizes the planner-abort flag separately from a failed self-test or failed M45 calibration. It exits without clearing the wizard-active state, so the unfinished step remains pending for the next wizard entry.
 
 After an interrupted self-test, treat XYZ as unknown and perform fresh, supervised homing before coordinate-dependent movement or printing. This implementation is compile-verified, not a substitute for checking endstop polarity, motor direction and mechanical travel on the actual machine.
