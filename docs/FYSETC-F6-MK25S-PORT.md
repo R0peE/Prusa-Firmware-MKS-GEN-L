@@ -414,3 +414,37 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - Added guarded `_AUTO_FAN_PINS`, `_IR_SENSOR_PINS`, `_KILL_PINS`, `_SDCARD_DETECT_PINS`, `_SUICIDE_PINS`, `_SD_POWER_PINS` and `_CONTROLLER_FAN_PINS` entries to the shared sensitive-pin list when the corresponding pins exist. This protects the F6 hotend auto-fan (D45), digital filament sensor (D62), kill input (D41) and SD-card detect input (D49), plus any configured PSU-latch, SD-power and controller-fan outputs on supported boards. It prevents M42 from changing these inputs to outputs or overriding their state, and prevents M226 from waiting on protected control inputs.
 - The existing list continues to protect heaters, part-cooling fan, stepper signals, endstops, PSU control and thermistor ADC aliases. The additions are compile-time guarded so absent features do not introduce invalid pin entries. On F6, `SUICIDE_PIN`, `SDPOWER` and `CONTROLLERFAN_PIN` are all disabled (`-1`), so these guards add no active F6 pin.
 - This is a safety-oriented G-code access restriction; it does not change automatic fan operation, sensor configuration, or pin assignment.
+
+
+
+## Runtime audit: thermal fault state and recovery latch
+
+- The temperature-manager ISR clears the per-cycle `assert` bit before checking raw thermistor limits and runaway state. If a fault remains present, the relevant checker calls `set_temp_error()` again; that immediately disables both heater targets/outputs and forces the hotend fan on. If the measured condition clears, the persistent `error` bit is not cleared for the ordinary min/max/preheat/runaway cases.
+- The foreground `manage_heater()` handles the latched error at the temperature-manager sampling cadence. New target-temperature requests are blocked while the error state remains active. A cleared MINTEMP input is only acknowledged through the hysteresis automaton; it deliberately does not clear the fault or permit a print to resume. MAXTEMP and runaway handlers continue through the hard-stop path.
+- `ThermalStop()` is called repeatedly while a raw thermal failure remains asserted, but the underlying stop operation is guarded by the global stopped state. The hard-stop path disables heaters, cancels saved-print state, aborts the planner and command queue, and stops the print timer. The error notification is not a recovery mechanism; a restart is required for the ordinary F6 thermal errors.
+- The F6 target does not compile the thermal-model recovery branch. Do not infer recoverability from the generic thermal-model code that exists in the shared source tree.
+- No new thermal-state code change was made in this audit. The existing hard-stop/latch behavior is intentional and should remain conservative.
+
+## Runtime audit: LCD stop, thermal stop and cooldown sequencing
+
+- The LCD's explicit Stop Print confirmation calls the shared `print_stop()` path. Its normal conditional-stop mode cancels blocking heat-up waits and aborts queued/planned print work, but deliberately leaves heater targets available while the finishing routine performs its safe finishing motion.
+- Once planner motion is drained and no homing operation is active, the LCD command state advances to `lcd_print_stop_finish()`. That routine stops the print timer, saves statistics, performs the configured Z lift and XY park when axes are known, then calls `lcd_cooldown()`. Cooldown disables both heaters and turns off the part-cooling fan; the automatic hotend-fan policy is restored through the normal fan state handling. Steppers are then released and the pause state cleared.
+- Thermal faults use the unconditional stop path instead: heater shutdown occurs immediately before planner/queue abort. The later finishing handler checks `get_temp_error()` and does not restore normal print-fan/automatic-fan state; it then runs cooldown and releases steppers. The F6-specific immediate bed GPIO-low change is part of this first shutdown stage.
+- This is a source-level sequencing review. It does not prove that the F6's physical heater MOSFETs, fan outputs or mechanics behave correctly. The first stop/cooldown test must be performed with the printer attended and with verified temperature readings and axis directions.
+- No change to stop semantics was made. In particular, do not convert the normal LCD stop to an unconditional stop without reviewing its intended park/cooldown behavior.
+
+## Runtime audit: digital IR filament runout and SD pause/resume
+
+- The selected F6 sensor mode is the digital `FSENSOR_IR` implementation. It configures D62/PK0 as an input with pull-up; the current implementation treats a low input as filament present and polls for insertion/removal events from the normal firmware loop.
+- On a qualifying removal event, when runout detection is enabled and a print or planned motion is active, `filRunout()` disables further runout/autoload events, snapshots print state through `stop_and_save_print_to_ram()`, restores the saved print position/temperatures and queues `M600` at the front of the command queue. The save operation aborts buffered print work and preserves the SD file position; the restore path reopens streaming from the saved position after the filament-change sequence has been queued.
+- Insertion events do not start autoload during an active print, while motion is planned, during the wizard, or while the MMU is in control. The runout path also suppresses duplicate events while a saved-print state or another filament action is active.
+- This is the inherited Prusa filament-change flow, not a bespoke F6 implementation. It is independent of TMC2130 features, but its correctness depends on the physical IR sensor polarity, idler mechanics, SD read stability and the shared pause/restore motion code.
+- Hardware validation must confirm that D62 changes only when the idler/filament state changes, that the sensor reports filament present at idle, and that a controlled runout during a supervised SD test enters M600 and resumes at the correct file position after filament reload. Do not use card removal as a substitute for runout testing or as an emergency stop.
+- No runout code change was made in this audit. A failure in the above physical test should be investigated against the actual sensor wiring and pause/restore trace before changing the generic filament workflow.
+
+## CI verification: latest sensitive-pin and documentation commits
+
+- GitHub Actions run 54, source commit `313539ac9d327134e3cd24454a854cb6862c9235`, passed the English target and all selected language variants: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52957181621
+- GitHub Actions run 55, source commit `0c175e799ec437afb73dd0d55a2a4291bdeaebc3`, passed the English target and all selected language variants: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52957199753
+- GitHub Actions run 56, documentation commit `79088c54cfa13918492e61d032d9305f15f2dff0`, passed the English target and all selected language variants: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52957216205
+- These results establish compile and artifact-workflow success for the corresponding commits; they are not hardware validation.
