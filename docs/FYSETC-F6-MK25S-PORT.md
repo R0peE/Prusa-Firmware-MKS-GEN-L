@@ -140,3 +140,11 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 - CI exposed that the ADC configuration conditional had the same logical-OR bug previously identified in the community-language conditional. The OR expression was true for all boards, so the F6-specific two-channel mask (ADC12 hotend, ADC15 bed) was never selected. The ADC initializer then failed its compile-time assertion because it starts at channel 12 but the generic mask did not include channel 12.
 - Corrected only the ADC selection condition to logical AND. The separate community-language conditional remains unchanged pending the language/flash decision.
 - Expected F6 ADC configuration is now exactly two channels: ADC12 / A12 for the hotend thermistor and ADC15 / A15 for the bed thermistor. The SuperPINDA thermistor channel remains intentionally unused in the thermistor-less SuperPINDA mode.
+
+
+## First successful build
+
+- GitHub Actions run 16 completed successfully for commit `f085b7e8` (focused English target).
+- AVR memory report: program 193,766 bytes (73.9% of flash); data 5,317 bytes (64.9% of SRAM). This is the English firmware target only.
+- The focused workflow now uploads `build/*.hex` as the `MK25S-FYSETC-F6-ENGLISH` artifact after a successful build.
+- The successful build confirms compile/link only. It does not validate the board wiring, motor directions, thermistor curves, heater outputs, fan connector orientation, display behavior or calibration mechanics.
