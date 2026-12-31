@@ -148,3 +148,9 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 - AVR memory report: program 193,766 bytes (73.9% of flash); data 5,317 bytes (64.9% of SRAM). This is the English firmware target only.
 - The focused workflow now uploads `build/*.hex` as the `MK25S-FYSETC-F6-ENGLISH` artifact after a successful build.
 - The successful build confirms compile/link only. It does not validate the board wiring, motor directions, thermistor curves, heater outputs, fan connector orientation, display behavior or calibration mechanics.
+
+
+## Arduino core pin-numbering cross-check
+
+- Compared the FYSETC F6 `pins_arduino.h` with the exact `prusa_einsy_rambo` variant pin map supplied by the `prusa3dboards-1.0.6` core used by CI. The relevant digital pin-to-port mappings match, including D31=PC6, D33=PC4, D44=PL5, D45=PL4 and D62=PK0.
+- This confirms that the firmware's Arduino digital pin numbers resolve to the expected ATmega2560 ports under the current Prusa core; the build is not accidentally using a conflicting pin-numbering scheme.
