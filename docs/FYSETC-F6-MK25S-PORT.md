@@ -125,3 +125,11 @@ Sources used for pin cross-check:
 - FYSETC F6 board overview and pin definitions: https://github.com/FYSETC/FYSETC-F6
 
 These changes are source-reviewed only; verify fan connector labels and the idler sensor connector physically before operating the printer.
+
+
+## Driver-mode and self-test implementation
+
+- The FYSETC variant now rejects `TMC2130` at compile time. This target is explicitly a standalone STEP/DIR/ENABLE build and must not silently compile the Einsy/TMC2130 smart-driver path.
+- The generic MS1/MS2 helper implementations are now compiled only when real MS1 GPIO pins are present. With the F6 socket jumpers selecting the resolution, the firmware no longer builds unused GPIO read/write helpers for `-1` pins.
+- The pulley self-test still performs its motion/endstop checks, but the temporary current-boost/restore operations are compiled only for boards that actually define the motor-current PWM output. The F6 version therefore tests the mechanical path at the carrier's fixed hardware current.
+- The first CI build failed because `microstep_readings()` attempted to use `READ(-1)` after the F6 MS pins were disabled. This was corrected by guarding the complete microstep GPIO helper set. Later CI runs are being used to validate the correction.
