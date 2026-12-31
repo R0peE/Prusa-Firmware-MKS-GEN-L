@@ -211,8 +211,14 @@
 // Quick nozzle change supported
 //#define QUICK_NOZZLE_CHANGE
 
-// Extruder cooling fans
+// Extruder cooling fan. The generic Timer4C fan driver is hard-wired to
+// OC4C/D8, which is the F6 bed-heater output. Use GPIO on the F6's D45
+// hotend-fan output instead; this target intentionally uses on/off control.
 #define EXTRUDER_0_AUTO_FAN_PIN   45 // PL4: hotend fan (FAN1)
+#define EXTRUDER_AUTO_FAN_USE_GPIO
+#ifdef EXTRUDER_ALTFAN_DETECT
+  #error "F6 GPIO hotend-fan control supports on/off operation only; altfan PWM is unsupported."
+#endif
 #define EXTRUDER_AUTO_FAN_TEMPERATURE 50
 #define EXTRUDER_AUTO_FAN_SPEED   255  // == full speed
 
