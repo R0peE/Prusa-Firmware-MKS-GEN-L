@@ -3541,11 +3541,13 @@ void lcd_mesh_calibration_z()
   lcd_return_to_status();
 }
 
+#if !defined(DISABLE_PINDA_TEMP_COMPENSATION)
 void lcd_temp_calibration_set() {
 	bool temp_cal_active = eeprom_read_byte((unsigned char *)EEPROM_TEMP_CAL_ACTIVE);
 	temp_cal_active = !temp_cal_active;
 	eeprom_update_byte_notify((unsigned char *)EEPROM_TEMP_CAL_ACTIVE, temp_cal_active);
 }
+#endif
 
 #ifdef HAS_SECOND_SERIAL_PORT
 void lcd_second_serial_set() {
@@ -3556,10 +3558,12 @@ void lcd_second_serial_set() {
 }
 #endif //HAS_SECOND_SERIAL_PORT
 
+#if !defined(DISABLE_PINDA_TEMP_COMPENSATION)
 void lcd_calibrate_pinda() {
 	enquecommand_P(PSTR("G76"));
 	lcd_return_to_status();
 }
+#endif
 
 void lcd_toshiba_flash_air_compatibility_toggle()
 {
