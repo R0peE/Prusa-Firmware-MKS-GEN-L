@@ -154,3 +154,9 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 
 - Compared the FYSETC F6 `pins_arduino.h` with the exact `prusa_einsy_rambo` variant pin map supplied by the `prusa3dboards-1.0.6` core used by CI. The relevant digital pin-to-port mappings match, including D31=PC6, D33=PC4, D44=PL5, D45=PL4 and D62=PK0.
 - This confirms that the firmware's Arduino digital pin numbers resolve to the expected ATmega2560 ports under the current Prusa core; the build is not accidentally using a conflicting pin-numbering scheme.
+
+
+## Bed-heater PWM trace
+
+- Kept `OLD_BED_HEATER` for the F6 variant. In the current firmware, the only `HEATER_BED_PIN` write path in `temperature.cpp`'s normal software-PWM loop is guarded by this macro. Removing it would leave the MK52 bed output without its PWM switching path. The variant now documents this dependency inline.
+- The F6 bed output remains mapped to D8 / PH5 and the bed thermistor to ADC15 / A15. This is a firmware-path audit, not a loaded-heater test; do not energize the bed until thermistor readings and heater switching have been verified on the assembled printer.
