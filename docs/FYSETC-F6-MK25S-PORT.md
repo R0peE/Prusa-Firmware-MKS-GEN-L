@@ -20,19 +20,19 @@ The official MK25S RAMBo13a variant is the reference for printer behavior and de
 
 - The existing FYSETC F6 pin header targets ATmega2560.
 - The existing X/Y/Z/E0 STEP, DIR, ENABLE and physical endstop pin assignments correspond to the ATmega2560 port mapping published in the Klipper FYSETC F6 reference configuration.
-- The existing header assigns the LCD, encoder and beeper signals and defines a single controllable fan output (`FAN_PIN=45`), with `FAN_1_PIN=-1`.
-- The current FYSETC variant uses `EXTRUDER_0_AUTO_FAN_PIN=44`.
+- The existing header assigns the LCD, encoder and beeper signals. It defines `FAN_PIN=45`, `FAN_1_PIN=-1`, while the variant assigns the hotend auto-fan to pin 44. These are two distinct outputs in the firmware even though the legacy header only names one as the primary fan.
+- There is a fan-output discrepancy to resolve: the old Prusa port assigns part cooling to Arduino pin 45 and hotend cooling to 44, while the FYSETC/Klipper reference labels PL5 (Arduino 44) as the part-cooling fan and PL4 (Arduino 45) as the hotend fan. Do not change these assignments until the V1.4 schematic and actual connector wiring confirm which is correct.
 - The existing variant does not enable `FANCHECK`; its tachometer pin definitions are commented out. Consequently, the current port does not provide Prusa fan RPM checking.
 - The existing variant adds `OLD_BED_HEATER` and extends the PWM motor-current configuration condition to include FYSETC F6. These are legacy board-specific behaviors and need to be traced before retaining or removing them.
 - The existing variant differs from stock MK25S RAMBo13a in Z endstop polarity, Z direction, E direction, fan-check enablement, hotend auto-fan output, and board current-control configuration. Those differences must not be copied blindly into a new implementation.
 
 ### Items requiring schematic-level verification
 
-1. Confirm all F6 V1.4 stepper socket jumper routes and microstep-select pins. The firmware should not assume the MS1/MS2 pin macros are correct simply because they exist in the old header.
+1. Confirm all F6 V1.4 stepper socket jumper routes and microstep-select pins. FYSETC's documentation distinguishes A4988/DRV8825-style jumper setup from standalone TMC2208 setup (MS1/MS2 selection); TMC2209 carrier compatibility must be verified separately. The firmware should not assume the MS1/MS2 pin macros are correct simply because they exist in the old header.
 2. Confirm the F6 V1.4 fan MOSFET outputs, connector labels, PWM capability and any tachometer input routing. Do not enable fan RPM checks until the tach input and interrupt capability are proven.
 3. Confirm the LCD EXP1/EXP2 connector orientation and signal mapping against the original MK2.5S LCD.
 4. Confirm the exact heater, thermistor and SuperPINDA inputs against the V1.4 schematic, including ADC channel masks and the legacy `OLD_BED_HEATER` path.
-5. Confirm the board's motor-current PWM circuitry and pins. If it is not wired and verified, remove firmware PWM current control for this target and document that driver current is set on each standalone driver module.
+5. Confirm the board's motor-current PWM circuitry and pins. The old F6 pin header does not define the RAMBo `MOTOR_CURRENT_PWM_*_PIN` outputs, so the variant's PWM current defaults alone do not provide firmware current control. Keep the new target's motor current hardware-adjusted on each standalone driver module unless the F6 V1.4 schematic proves a supported control path.
 6. Confirm SD-card detect and SPI wiring, and the PAT9125/IR filament sensor wiring.
 
 ## Driver model
