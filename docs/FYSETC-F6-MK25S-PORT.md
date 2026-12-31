@@ -288,3 +288,30 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - Confirm the IR sensor's D62 signal changes state with the idler/filament and that the configured active-low logic matches the actual sensor board.
 - Confirm the LCD displays correctly, the encoder rotates in the expected direction, click works, and the kill input is not held active.
 - Confirm D49 changes state on card insertion/removal and that SD initialization can read a known-good card. These tests are separate from CI compilation.
+
+
+## Startup, power control and recovery audit
+
+### PSU control and power-hold signals
+
+- The F6 pin map sets PS_ON_PIN=-1 and SUICIDE_PIN=-1. setup_powerhold() therefore does not attempt to switch or latch the PSU. This is intentional for a board/printer powered by its normal external supply path; the firmware cannot turn the PSU off or on through these signals.
+- POWER_SUPPLY remains the generic ATX setting in Configuration.h, but with PS_ON_PIN absent it has no physical control effect on this target. Do not infer PSU switching support from POWER_SUPPLY=1.
+- The target does not define UVLO_SUPPORT. power_panic.cpp compiles its power-loss interrupt and recovery implementation only under UVLO_SUPPORT; consequently the F6 target has no firmware power-panic interrupt/recovery. The inherited implementation assumes TMC2130 microstep-counter/current operations in its UVLO motion path and must not be enabled for standalone STEP/DIR drivers without a dedicated redesign. Normal power loss can therefore interrupt a print without resumable power-panic recovery.
+- VOLT_PWR_PIN and VOLT_BED_PIN are not enabled in the F6 pin map; the commented pin suggestions are not active voltage-monitor inputs.
+
+### Watchdog and startup ordering
+
+- The F6 variant enables WATCHDOG and the board pin header sets WATCHDOG_SOFT_RESET_VALUE to WDTO_2S, allowing the bootloader time to finish before the application watchdog timeout is applied.
+- setup() initializes the LCD and serial path, then calls fsensor.init() before the later eeprom_init(). This ordering is inherited from the common firmware. For a blank EEPROM, the sensor's enable/autoload/runout bytes are erased (0xFF), which is intentionally truthy and corresponds to the documented enabled defaults; the action byte's 0xFF sentinel is normalized to Continue. eeprom_init() does not overwrite these settings. Existing stored 0/1 settings are read directly. No ordering change is warranted from this review.
+- MMU2 is separately initialized with a default of disabled, so the filament sensor can operate in standalone mode without starting MMU serial communication.
+
+### Cooling and driver-current implications
+
+- The F6 target has no configured controller-fan output (CONTROLLERFAN_PIN is -1). FAN0/D44 is the part-cooling output and FAN1/D45 is assigned to the hotend's automatic cooling fan; neither is configured as an automatic stepper-driver cooling fan.
+- Z_AXIS_ALWAYS_ON is enabled, so the Z drivers are deliberately kept enabled. The firmware does not control standalone driver current and cannot reduce it during idle or power-panic handling. TMC2209 carrier heatsinks and adequate airflow must therefore be provided and verified as a hardware requirement. Do not repurpose the part-cooling or hotend fan outputs without a deliberate wiring and firmware change.
+
+### Current conclusions
+
+- PSU switching and power-panic recovery are not features of this F6 port. These absences are explicit and preferable to accidentally invoking RAMBo/Einsy or TMC2130-specific behavior.
+- The watchdog path is configured for the board's bootloader timeout. The pre-eeprom_init filament-sensor initialization is compatible with the EEPROM erased-value defaults and is not presently a defect.
+- Before sustained motion/printing, verify physical driver heatsinks and cooling, hotend fan operation on D45, part-cooling fan operation on D44, and the actual external PSU power behavior.
