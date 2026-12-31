@@ -4,6 +4,7 @@
 // original OVF handler is disabled
 
 #include "system_timer.h"
+#include "Configuration_var.h"
 
 #ifdef SYSTEM_TIMER_2
 
