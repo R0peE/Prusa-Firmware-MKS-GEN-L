@@ -528,3 +528,26 @@ Source-reviewed against the active F6 feature branch. No EEPROM was erased or mo
 5. Expect no power-panic print recovery on F6. After an unexpected reset, inspect the machine, clear any unsafe state, and home only after endstop/probe signals and motor directions have been validated.
 
 These findings are source-level behaviour checks. They do not establish safe hardware power-up, reliable EEPROM retention, correct physical sensor polarity, or safe motion/heating.
+
+
+
+## Runtime audit: MBL interruption, pause/resume and filament change
+
+- G80 requires known XYZ positions. It queues G28 and re-queues G80 when positions are unknown. The mesh-leveling activity flag is now set only after that homing prerequisite is satisfied, so an interrupted prerequisite homing cycle cannot leave the global MBL flag stuck active.
+- During the G80 probing loop, an interrupted XY move can set `planner_aborted`. The abort return now restores the endstop-move feedrate/feedmultiply state, clears `mesh_bed_leveling_flag`, restores the keepalive state and LCD custom-message state before returning. Previously this early return restored only the LCD message and could leave runtime MBL/endstop-move state stale after a stop.
+- The ordinary G80 success path still restores endstop-move settings, applies babystepping and bed corrections, activates the mesh, and clears the MBL activity flag at the common exit. The probe-failure path retains its existing one-retry/manual Z-alignment recovery policy; no new recovery policy was introduced.
+- LCD/SD pause uses `stop_and_save_print_to_ram()`: it snapshots the SD byte position or host line number while subtracting commands already buffered in the planner and command queue, aborts planned motion, clears queued commands, records the current position/temperature/fan/feed state, and marks the print as saved. Resume first checks thermal/fan errors, restores targets and fan state, moves back to the saved position, restores the SD/host stream position, clears the saved state and UVLO markers, then returns control to the main loop.
+- The USB pause menu is a host-mediated pause request; it does not create the same internal saved-position snapshot until the host sends the firmware pause command. The LCD/SD pause path is therefore not interchangeable with an external host pause handshake.
+- M600 takes a partial in-RAM print-state backup before its filament-change moves and clears that partial backup after returning to the print position. When invoked while an existing print pause is active, it uses the already-saved print state and preserves the paused state rather than automatically resuming the job. The routine restores the original E coordinate, XY/Z position and feed multiplier after the filament operation. This is source-level behaviour; MMU-specific sequences and physical filament sensor behaviour remain hardware-dependent.
+- Normal print stop cancels saved-print state, aborts planner/queue motion, closes an open SD file, disables mesh compensation and schedules the main-loop stop-finish sequence. The finish sequence performs the normal park/cooldown and stepper-release actions. Hard thermal stop is intentionally different: heater outputs are shut down immediately and the planner is hard-aborted; recoverable thermal faults may create an internal pause, while fatal faults stop without recovery.
+- No changes were made to pause/resume sequencing, M600 motion, host handshake, or thermal-stop policy in this audit. The only runtime code changes are the G80 stale-state cleanup described above.
+
+### Runtime validation still required
+
+1. Interrupt G80 during a commanded XY travel using a controlled stop; confirm the LCD returns to normal and subsequent homing/G80 can be started without a stale busy/MBL state.
+2. Run a supervised SD pause/resume and verify the resumed toolpath continues from the expected location without a duplicated or skipped segment.
+3. Exercise host-mediated pause/resume separately from LCD pause/resume.
+4. Exercise M600 during an SD print and while already paused; verify the print remains paused in the latter case and that E/XY/Z return to the expected position.
+5. Trigger a controlled thermal-fault simulation only through a safe test procedure; confirm recoverable thermal pause and fatal thermal shutdown remain distinct.
+
+These checks have not been performed on the physical F6 printer. CI compilation does not validate motion-state recovery or physical stop timing.
