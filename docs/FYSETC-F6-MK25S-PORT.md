@@ -260,3 +260,31 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 ### Follow-up correction: SuperPINDA menu flag is not the bed-compensation gate
 
 A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime interpretation is inside has_temperature_compensation(), which is compiled only under PINDA_THERMISTOR. This F6 target does not define PINDA_THERMISTOR. The LCD SuperPINDA menu still reads/writes the EEPROM flag because PINDA_TEMP_COMP is defined, but the no-thermistor G80 compensation path is gated by EEPROM_TEMP_CAL_ACTIVE and calibration_status_pinda(), not by EEPROM_PINDA_TEMP_COMPENSATION. Therefore the visible SuperPINDA toggle must not be assumed to enable/disable the no-thermistor bed-temperature compensation path. Treat this as a UI/configuration inconsistency to resolve before release; do not change the legacy compensation algorithm or EEPROM semantics without checking the upstream MK25S intent and migration behavior.
+
+
+## IR filament sensor, LCD and SD interface audit
+
+### Digital IR filament sensor
+
+- The selected configuration is FILAMENT_SENSOR_TYPE=FSENSOR_IR, not FSENSOR_IR_ANALOG. The runtime implementation configures IR_SENSOR_PIN as an input with its internal pull-up enabled and treats a low input as filament present. The F6 mapping is D62/PK0/A8.
+- The analogue variant's voltage sampling, voltage fault checks and sensor-revision detection are not compiled for this target. The ADC mask correctly does not reserve A8 for this digital sensor.
+- The normal firmware loop calls fsensor.update(); when enabled and ready, it polls the digital input and generates insertion/removal events. EEPROM settings control whether the sensor is enabled, autoload is enabled and runout handling is enabled. The physical sensor connector, supply voltage, signal polarity and actual idler response remain unverified on the F6 hardware.
+- The inherited LCD self-test only enters the IR sensor/MMU sequence when MMU2::mmu2.Enabled() is true. That sequence asks for a filament slot and runs MMU tool-change/unload operations; it is not an independent electrical test of D62. With MMU2 disabled (the firmware's default EEPROM setting), the IR self-test stage is skipped. Do not interpret a successful non-MMU self-test as validation of the filament sensor. Verify insertion/removal and runout behavior separately after the printer is mechanically safe.
+
+### LCD and encoder
+
+- The target uses the standard 20x4 RepRapDiscount Smart Controller software interface. The configured 4-bit LCD signals are RS D16, Enable D17, and data D23/D25/D27/D29; the beeper is D37.
+- Encoder A/B are D31/D33, click is D35, and the kill input is D41. ultralcd_init() configures the encoder and click pins as inputs with pull-ups. The LCD driver configures the RS/Enable/data pins as outputs and drives the display in 4-bit mode.
+- These are the F6 pin-header assignments in the board pin map. The exact physical cable/header orientation and the display's compatibility with the F6 connector must still be confirmed before powering the display from the board.
+
+### SD card interface
+
+- SDSUPPORT is enabled. The target maps SD chip-select to D53 and card-detect to D49. On the ATmega2560 hardware-SPI interface, the corresponding SPI pins are D50/MISO, D51/MOSI and D52/SCK; D53 is also the hardware SS pin and is used as the SD chip-select.
+- The shared card-detect logic treats the input as active-low because SDCARDDETECTINVERTED is explicitly undefined in Configuration_adv.h. ultralcd_init() enables the D49 input pull-up and samples the initial card state.
+- Firmware pin definitions and generic SD code are internally consistent, but the F6 SD socket's card-detect switch polarity, SPI routing and any onboard level/power circuitry have not been electrically verified. Confirm card insertion/removal status and read a known-good card before relying on SD printing.
+
+### Remaining physical validation
+
+- Confirm the IR sensor's D62 signal changes state with the idler/filament and that the configured active-low logic matches the actual sensor board.
+- Confirm the LCD displays correctly, the encoder rotates in the expected direction, click works, and the kill input is not held active.
+- Confirm D49 changes state on card insertion/removal and that SD initialization can read a known-good card. These tests are separate from CI compilation.
