@@ -74,7 +74,7 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 
 ## Additional configuration audit findings
 
-- The FYSETC pin header retains the legacy `TEMP_PINDA_PIN=7` alias, but `PINDA_THERMISTOR` remains disabled. The MK25S variant enables `SUPERPINDA_SUPPORT` and `DISABLE_PINDA_TEMP_COMPENSATION`, and does not define `PINDA_TEMP_COMP`. The F6 therefore uses the SuperPINDA digital Z_MIN input only; it does not sample a probe thermistor or run the legacy bed-temperature compensation path. `temperature.cpp` samples ADC channel 7 only inside `#ifdef PINDA_THERMISTOR`, so the active two-channel ADC mask (hotend 12, bed 15) is correct. Do not enable `PINDA_THERMISTOR` or add ADC channel 7 for the installed SuperPINDA.
+- The F6 variant does not define `TEMP_SENSOR_PINDA` or `PINDA_THERMISTOR`, and the F6 pin map does not assign `TEMP_PINDA_PIN`. This is deliberate: Arduino A7 aliases digital D61, which is the F6 Y-direction output. The installed SuperPINDA uses the digital Z_MIN input only and has no thermistor output. The active ADC mask is therefore limited to hotend ADC12 and bed ADC15; do not re-enable a PINDA thermistor mapping on this board.
 - The community language-group condition uses logical OR, which evaluates true for every motherboard. Although logical AND would exclude both MKS GEN L and FYSETC F6, that would also remove community language group 1 (including Hungarian) from these builds. The condition has therefore been left unchanged pending an explicit language/flash-size decision.
 - `Firmware/config.h` has TMC2130 SPI constants defined globally. Their presence alone does not prove the TMC2130 driver code is compiled, but all build flags, includes, initialization and menu paths must be audited to ensure the FYSETC target does not select or reference the smart-driver implementation.
 - README identifies the existing port as using TMC2208 drivers in standalone mode and explicitly lists fan check as disabled. The new target must not simply inherit the legacy assumptions; the user's actual carriers are BTT-style TMC2209, also used without UART.
@@ -140,7 +140,7 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 
 - CI exposed that the ADC configuration conditional had the same logical-OR bug previously identified in the community-language conditional. The OR expression was true for all boards, so the F6-specific two-channel mask (ADC12 hotend, ADC15 bed) was never selected. The ADC initializer then failed its compile-time assertion because it starts at channel 12 but the generic mask did not include channel 12.
 - Corrected only the ADC selection condition to logical AND. The separate community-language conditional remains unchanged pending the language/flash decision.
-- Expected F6 ADC configuration is now exactly two channels: ADC12 / A12 for the hotend thermistor and ADC15 / A15 for the bed thermistor. The SuperPINDA thermistor channel remains intentionally unused in the thermistor-less SuperPINDA mode.
+- Expected F6 ADC configuration is exactly two channels: ADC12 / A12 for the hotend thermistor and ADC15 / A15 for the bed thermistor. No PINDA thermistor channel is mapped; A7/D61 is reserved for Y_DIR.
 
 
 ## First successful build
