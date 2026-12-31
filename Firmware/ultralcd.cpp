@@ -6485,8 +6485,10 @@ static bool lcd_selfcheck_axis(int _axis, int _travel)
 
 static bool lcd_selfcheck_pulleys(int axis)
 {
+#ifdef MOTOR_CURRENT_PWM_XY_PIN
 	float tmp_motor_loud[3] = DEFAULT_PWM_MOTOR_CURRENT_LOUD;
 	float tmp_motor[3] = DEFAULT_PWM_MOTOR_CURRENT;
+#endif // MOTOR_CURRENT_PWM_XY_PIN
 	float current_position_init;
 	float move;
 	bool endstop_triggered = false;
@@ -6505,11 +6507,15 @@ static bool lcd_selfcheck_pulleys(int axis)
 	for (i = 0; i < 5; i++) {
 		refresh_cmd_timeout();
 		current_position[axis] = current_position[axis] + move;
+#ifdef MOTOR_CURRENT_PWM_XY_PIN
 		st_current_set(0, 850); //set motor current higher
+#endif
 		plan_buffer_line_curposXYZE(200);
 		st_synchronize();
-          if (SilentModeMenu != SILENT_MODE_OFF) st_current_set(0, tmp_motor[0]); //set back to normal operation currents
-		else st_current_set(0, tmp_motor_loud[0]); //set motor current back
+#ifdef MOTOR_CURRENT_PWM_XY_PIN
+		if (SilentModeMenu != SILENT_MODE_OFF) st_current_set(0, tmp_motor[0]); //restore normal operation current
+		else st_current_set(0, tmp_motor_loud[0]); //restore loud-mode current
+#endif
 		current_position[axis] = current_position[axis] - move;
 		plan_buffer_line_curposXYZE(50);
 		st_synchronize();
