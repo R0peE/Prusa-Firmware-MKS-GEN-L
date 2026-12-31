@@ -107,3 +107,21 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 - Reviewed the community language group condition and deliberately left it unchanged: switching to logical AND would remove group 1 languages (including Hungarian) from this target. Decide the intended language set and flash budget before revisiting it.
 - No TMC2130 support is enabled by the FYSETC variant. TMC2130 source files remain in the common source list, but their driver-specific code is guarded by `#ifdef TMC2130`; continue auditing the compile definitions and runtime menu paths before treating the driver integration as complete.
 - The repository's original GitHub Actions workflow does not trigger on pushes to this feature branch (its push filter is limited to `MK3` / `MK3_*` branches and version tags). A focused `.github/workflows/fysetc-f6-build.yml` workflow has now been added for this branch; it configures only `MK25S-FYSETC-F6` and builds the English image. No workflow run is visible yet, so the changes remain **not compile-tested**.
+
+
+## Board pin-map corrections (FYSETC F6 V1.4)
+
+Cross-checked the legacy pin header against the FYSETC F6 pinout and the Klipper generic F6 mapping:
+
+- Part-cooling fan output is Arduino D44 / PL5 (FAN0). The variant's hotend fan is Arduino D45 / PL4 (FAN1). The old Prusa port had these reversed; `FAN_PIN` is now 44 and `EXTRUDER_0_AUTO_FAN_PIN` is now 45.
+- The F6 LCD encoder mapping is `BTN_EN1=31`, `BTN_EN2=33`, `BTN_ENC=35`. The legacy header had EN1 and EN2 swapped; corrected.
+- The filament idler sensor is connected to PK0, Arduino digital pin 62 (A8). The legacy header incorrectly set `IR_SENSOR_PIN=15`; corrected to 62.
+- Main step/dir/enable and endstop mappings align with the generic F6 mapping: X PF0/PF1/PD7, Y PF6/PF7/PF2, Z PL6/PL1/PF4, E0 PA4/PA6/PA2; X-min PK1, Y-min PJ1, Z-min PB6.
+- F6 does not provide the legacy RAMBo digital-pot or PWM motor-current interface in this configuration. Removed inherited RAMBo current-setting macros from this variant. Current remains a driver-carrier hardware adjustment; no firmware current control is exposed.
+
+Sources used for pin cross-check:
+- FYSETC F6 repository / V1.4 hardware files: https://github.com/FYSETC/FYSETC-F6/tree/master/Hardware/V1.4
+- Klipper generic F6 mapping (ATmega2560 port/pin and fan connector mapping): https://github.com/Klipper3d/klipper/blob/master/config/generic-fysetc-f6.cfg
+- FYSETC F6 board overview and pin definitions: https://github.com/FYSETC/FYSETC-F6
+
+These changes are source-reviewed only; verify fan connector labels and the idler sensor connector physically before operating the printer.
