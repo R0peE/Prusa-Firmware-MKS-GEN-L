@@ -22,6 +22,10 @@
 // Electronics
 #define MOTHERBOARD BOARD_FYSETC_F6
 
+#ifdef TMC2130
+  #error "FYSETC F6 MK2.5S target uses standalone STEP/DIR drivers; TMC2130 mode is unsupported."
+#endif
+
 #define HEATBED_V2
 #define STEEL_SHEET
 //#define TACH0PULLUP
