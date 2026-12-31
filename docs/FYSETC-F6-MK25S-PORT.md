@@ -69,3 +69,12 @@ The firmware-facing stepper abstraction is ordinary STEP/DIR/ENABLE. Driver-spec
 ## Safety / validation
 
 A successful compile is not proof of correct pin mapping. Before enabling heaters or moving motors, validate outputs with the printer unpowered where possible, then perform controlled continuity/logic checks. First powered tests must be performed with heaters disconnected or otherwise safely isolated, and heater/thermistor protection must remain enabled. Do not flash or run a build on hardware until the pin map and thermal inputs are verified.
+
+
+## Additional configuration audit findings
+
+- The community `Firmware/config.h` currently selects only ADC channels 12 and 15 for the FYSETC F6 (hotend and bed). However, the FYSETC pin header also defines `TEMP_PINDA_PIN=7`, and the MK25S variant enables `TEMP_SENSOR_PINDA` plus SuperPINDA temperature compensation. This is a potential functional mismatch: trace the PINDA temperature sampling path and include ADC channel 7 if the firmware actually reads it on this board. Do not silently drop SuperPINDA temperature support.
+- The community language-group condition is written as `(MOTHERBOARD != BOARD_MKS_GEN_L) || (MOTHERBOARD != BOARD_FYSETC_F6)`. For either supported board this expression is always true. If the intent is to exclude both MKS and FYSETC boards, it must use logical AND. Confirm the intended language behavior before changing it.
+- `Firmware/config.h` has TMC2130 SPI constants defined globally. Their presence alone does not prove the TMC2130 driver code is compiled, but all build flags, includes, initialization and menu paths must be audited to ensure the FYSETC target does not select or reference the smart-driver implementation.
+- README identifies the existing port as using TMC2208 drivers in standalone mode and explicitly lists fan check as disabled. The new target must not simply inherit the legacy assumptions; the user's actual carriers are BTT-style TMC2209, also used without UART.
+- The existing README documents a CMake/Ninja build target named `MK25S-FYSETC-F6_ENGLISH`, which provides a useful starting point for reproducing the current community build. It is not yet evidence that this branch compiles against the official v3.14.1 baseline.
