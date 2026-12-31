@@ -225,3 +225,34 @@ Before running G28, the self-test, or XYZ calibration:
 4. Only after those checks pass, perform controlled homing with a hand on power and clear access to stop motion. Then verify probe repeatability before running XYZ calibration.
 
 These are required physical checks, not compile-time assertions. The current successful CI build does not prove endstop polarity, motor direction, probe behavior or calibration repeatability.
+
+## Setup wizard, SuperPINDA option and mesh-leveling audit
+
+Source review only. The wizard and calibration functions are shared Prusa firmware paths; no wizard has been run on F6 hardware.
+
+### Wizard sequence and prerequisites
+
+- On a fresh setup, the wizard runs Self-test, XYZ calibration (M45 with onlyZ=false), Z calibration (M45 with onlyZ=true), then filament/load and first-layer calibration. The Restore state resumes at the first incomplete calibration status stored in EEPROM.
+- The F6 target does not define TMC2130, so both M45 calibration stages take the non-TMC path: manual Z carriage alignment rather than TMC2130 automatic Z alignment. This is expected for standalone STEP/DIR drivers.
+- XYZ and Z calibration clear the known-position flags and reset mesh/skew transforms before beginning. The sequence then homes XY and uses the Z_MIN/SuperPINDA input for the bed reference and calibration measurements.
+- The setup wizard's filament sensor stage is compiled for FSENSOR_IR, matching the MK25S reference variant. The F6 header maps the sensor signal to D62/PK0; the sensor's physical connector and active logic still need confirmation.
+
+### Mesh bed leveling
+
+- The F6 target retains the stock MK25S 7x7 mesh, probe offsets (+23 mm X, +5 mm Y), 5 mm Z search height, and 0.2 mm calibration height.
+- G80 uses the Z_MIN/SuperPINDA signal for each probe measurement. Where valid Z-calibration data exists in EEPROM, the firmware reconstructs the base 3x3 reference mesh and probes the remaining points; otherwise it probes the full mesh and uses the broader initial search threshold.
+- The mesh routine uses the shared endstop API and has no mandatory TMC2130 dependency. TMC2130-specific crash/driver sections are conditional and are not compiled for this target.
+- A failed mesh measurement can enter the non-TMC manual Z-alignment recovery path, then re-home and retry. This is why the Z direction, Z polarity and mechanical top alignment must all be checked before first G80.
+
+### SuperPINDA temperature-compensation settings
+
+- The F6 variant defines SUPERPINDA_SUPPORT and PINDA_TEMP_COMP but intentionally does not define PINDA_THERMISTOR. The ADC mask therefore remains limited to hotend ADC12 and bed ADC15; no probe thermistor is sampled.
+- EEPROM initialization sets EEPROM_PINDA_TEMP_COMPENSATION to 0 by default for this MK2.5S family. The LCD's SuperPINDA toggle changes that setting; it is a user-selectable firmware option, not proof of a measured probe temperature.
+- The legacy no-PINDA-thermistor G76 implementation still exists in the common source and uses bed-temperature-based probe compensation data. It is not part of the automatic fresh-printer wizard sequence. Do not run G76 or enable stored temperature compensation on the F6 build until its intended behavior with the actual SuperPINDA has been explicitly reviewed and validated; the SuperPINDA has internal temperature compensation and does not provide a thermistor output.
+- The normal G80 path can apply legacy bed-temperature compensation if EEPROM_TEMP_CAL_ACTIVE and the stored calibration status are set. A fresh EEPROM defaults that calibration inactive. Keep this inactive unless the legacy compensation path is deliberately validated for this hardware.
+
+### Current conclusions
+
+- No TMC2130-only prerequisite was found in the wizard's standard self-test -> XYZ -> Z -> first-layer flow. The non-TMC branches are present and are selected by the target's compile configuration.
+- The 7x7 mesh, probe offsets and core calibration dimensions match the stock MK25S RAMBo13a variant.
+- Remaining high-risk checks are physical: verify all MIN/probe signal states, top Z alignment, positive motor directions, SuperPINDA trigger repeatability, and filament sensor behavior before allowing the wizard to proceed beyond self-test.
