@@ -1011,7 +1011,9 @@ BedSkewOffsetDetectionResultType xyzcal_find_bed_induction_sensor_point_xy(void)
     // DBG(_n("xyzcal_find_bed_induction_sensor_point_xy x=%ld y=%ld z=%ld\n"), count_position[X_AXIS], count_position[Y_AXIS], count_position[Z_AXIS]);
 	BedSkewOffsetDetectionResultType ret = BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
     if (planner_aborted || !xyzcal_measure_enter()) return ret;
-	if (!planner_aborted && xyzcal_searchZ())
+    // The search can be interrupted after it starts. Never begin the image scan
+    // merely because the spiral helper returned a stale success value.
+	if (!planner_aborted && xyzcal_searchZ() && !planner_aborted)
 		ret = xyzcal_scan_and_process();
 	xyzcal_measure_leave();
     if (planner_aborted) ret = BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
