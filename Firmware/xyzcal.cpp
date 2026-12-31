@@ -439,14 +439,14 @@ static void __attribute__((noinline)) set_axes_dir(const uint8_t axis, const uin
 
 /// Accelerate up to max.speed (defined by @min_delay_us)
 /// does not update global positions
-void accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t min_delay_us){
-    if (planner_aborted) return;
+bool accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t min_delay_us){
+    if (planner_aborted) return false;
 	sm4_do_step(axes);
 
 	/// keep max speed (avoid extra computation)
 	if (acc > 0 && delay_us == min_delay_us){
 		delayMicroseconds(delay_us);
-		return;
+		return true;
 	}
 
 	// v1 = v0 + a * t
@@ -473,6 +473,7 @@ void accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t m
 
 	delayMicroseconds(t1);
 	delay_us = t1;
+    return true;
 }
 
 /// Goes defined number of steps while accelerating
@@ -480,7 +481,7 @@ void accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t m
 void accelerate(uint8_t axes, uint8_t dir, int16_t acc, uint16_t &delay_us, uint16_t min_delay_us, uint16_t steps){
 	set_axes_dir(axes, dir);
 	while (steps-- && !planner_aborted){
-		accelerate_1_step(axes, acc, delay_us, min_delay_us);
+		if (!accelerate_1_step(axes, acc, delay_us, min_delay_us)) break;
 		update_position_1_step(axes, dir);
 	}
 }
@@ -502,7 +503,7 @@ bool go_and_stop_1_step(uint8_t axes, int16_t dec, uint16_t &delay_us, uint16_t 
 		delayMicroseconds(delay_us);
 	} else {
 		/// decelerate
-		accelerate_1_step(axes, -dec, delay_us, delay_us);
+		if (!accelerate_1_step(axes, -dec, delay_us, delay_us)) return false;
 	}
 	--steps;
 	return true;
@@ -525,7 +526,7 @@ void stop_smoothly(uint8_t axes, uint8_t dir, int16_t dec, uint16_t &delay_us){
 		return;
 	set_axes_dir(axes, dir);
 	while (!planner_aborted && delay_us < MAX_DELAY){
-		accelerate_1_step(axes, -dec, delay_us, delay_us);
+		if (!accelerate_1_step(axes, -dec, delay_us, delay_us)) break;
 		update_position_1_step(axes, dir);
 	}
 }
@@ -609,7 +610,7 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 					if (!_PINDA){
 						break;
 					}
-					accelerate_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, Z_MIN_DELAY);
+					if (!accelerate_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, Z_MIN_DELAY)) break;
 				}
 
 				if (_PINDA){
@@ -643,7 +644,7 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 				}
 				/// slow down to stop but not lower than min_z
 				while (!planner_aborted && _Z > min_z && current_delay_us < MAX_DELAY){
-					accelerate_1_step(Z_AXIS_MASK, -Z_ACCEL, current_delay_us, Z_MIN_DELAY);
+					if (!accelerate_1_step(Z_AXIS_MASK, -Z_ACCEL, current_delay_us, Z_MIN_DELAY)) break;
 					--_Z_;
 				}
 
