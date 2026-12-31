@@ -1098,7 +1098,6 @@ void st_init()
     #endif
   #endif
   #if defined(E0_DIR_PIN) && E0_DIR_PIN > -1
-    WRITE(E0_DIR_PIN, INVERT_E_DIR);
     SET_OUTPUT(E0_DIR_PIN);
   #endif
 
