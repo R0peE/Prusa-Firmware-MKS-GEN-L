@@ -6497,6 +6497,7 @@ static bool lcd_selfcheck_axis(int _axis, int _travel)
 
 	} while (!_stepdone);
 
+    if (planner_aborted) return false;
 	if (!_stepresult)
 	{
 		const char *_error_1;
