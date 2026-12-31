@@ -2,7 +2,7 @@
 
 ## Scope and non-goals
 
-Target: Original Prusa MK2.5S mechanics and peripherals on a FYSETC F6 V1.4 (ATmega2560), with four StepStick-format drivers operated only through STEP, DIR and ENABLE. The intended driver modules are interchangeable at the firmware interface: TMC2209, TMC2208 or A4988 in standalone mode. No UART, SPI driver configuration, sensorless homing, StallGuard, firmware-controlled motor current, or runtime stealth/normal-mode switching is in scope.
+Target: Original Prusa MK2.5S mechanics and peripherals on a FYSETC F6 V1.4 (ATmega2560), with four BTT-style StepStick drivers operated only through STEP, DIR and ENABLE. The intended driver modules are interchangeable at the firmware interface: BTT TMC2209, TMC2208 or A4988 in standalone mode. No UART, SPI driver configuration, sensorless homing, StallGuard, firmware-controlled motor current, or runtime stealth/normal-mode switching is in scope.
 
 The target should retain the Prusa MK2.5S user experience: LCD, setup wizard, self-test, SuperPINDA support, XYZ calibration, mesh bed leveling, MK52 heatbed, filament sensor and normal print operation.
 
@@ -25,10 +25,28 @@ The official MK25S RAMBo13a variant is the reference for printer behavior and de
 - The existing variant does not enable `FANCHECK`; its tachometer pin definitions are commented out. Consequently, the current port does not provide Prusa fan RPM checking.
 - The existing variant adds `OLD_BED_HEATER` and extends the PWM motor-current configuration condition to include FYSETC F6. These are legacy board-specific behaviors and need to be traced before retaining or removing them.
 - The existing variant differs from stock MK25S RAMBo13a in Z endstop polarity, Z direction, E direction, fan-check enablement, hotend auto-fan output, and board current-control configuration. Those differences must not be copied blindly into a new implementation.
+- FYSETC's F6 documentation distinguishes driver jumper configurations: A4988/DRV8825-class modules use the JP6 arrangement; TMC2208 standalone uses JP1 (2–3) together with JP6; TMC2130 uses a different SPI-oriented arrangement. The documentation does not explicitly list TMC2209, so do not assume the TMC2208 jumper recipe is automatically correct for every BTT TMC2209 carrier revision.
 
-### Items requiring schematic-level verification
+### BTT TMC2209 standalone configuration
 
-1. Confirm all F6 V1.4 stepper socket jumper routes and microstep-select pins. FYSETC's documentation distinguishes A4988/DRV8825-style jumper setup from standalone TMC2208 setup (MS1/MS2 selection); TMC2209 carrier compatibility must be verified separately. The firmware should not assume the MS1/MS2 pin macros are correct simply because they exist in the old header.
+The BTT-style TMC2209 modules expose MS1 and MS2 for standalone STEP/DIR microstep selection. BTT's TMC2209 V1.2 documentation gives this table (MS2 listed first):
+
+| MS2 | MS1 | STEP input resolution |
+|---|---|---:|
+| GND | GND | 8 |
+| GND | VIO | 32 |
+| VIO | GND | 64 |
+| VIO | VIO | 16 |
+
+This is not the same mapping as TMC2208. The driver's internal interpolation can provide up to 256 microsteps, but the external step input resolution remains the selected value above. The firmware's steps/mm and the F6 socket jumper routing must match the actual selected input resolution.
+
+For BTT TMC2209 V1.2, BTT documents current adjustment through VREF in standalone mode. Do not use a generic VREF value: set current for the actual motor, carrier sense-resistor value/revision, cooling and application. The V1.2 documentation formula is revision-specific; verify the exact carrier revision and sense resistors before using it. The V1.3 family has different published current specifications and layout details.
+
+**Open hardware confirmation:** record the exact revision printed on each of the four BTT modules (for example V1.2 or V1.3), and confirm the F6 V1.4 socket jumpers and whether the board's MS1/MS2 nets are actually routed to those carrier pins in the chosen jumper configuration. Until this is confirmed, do not enable firmware-controlled MS1/MS2 selection and do not assume the old `X_MS1_PIN` / `X_MS2_PIN` definitions are usable.
+
+## Items requiring schematic-level verification
+
+1. Confirm all F6 V1.4 stepper socket jumper routes and microstep-select pins. FYSETC's documentation distinguishes A4988/DRV8825-style jumper setup from standalone TMC2208 setup; TMC2209 carrier compatibility must be verified separately. The firmware should not assume the MS1/MS2 pin macros are correct simply because they exist in the old header.
 2. Confirm the F6 V1.4 fan MOSFET outputs, connector labels, PWM capability and any tachometer input routing. Do not enable fan RPM checks until the tach input and interrupt capability are proven.
 3. Confirm the LCD EXP1/EXP2 connector orientation and signal mapping against the original MK2.5S LCD.
 4. Confirm the exact heater, thermistor and SuperPINDA inputs against the V1.4 schematic, including ADC channel masks and the legacy `OLD_BED_HEATER` path.
