@@ -29,16 +29,16 @@ The official MK25S RAMBo13a variant is the reference for printer behavior and de
 
 ### BTT TMC2209 standalone configuration
 
-The BTT-style TMC2209 modules expose MS1 and MS2 for standalone STEP/DIR microstep selection. BTT's TMC2209 V1.2 documentation gives this table (MS2 listed first):
+The BTT-style TMC2209 V1.3 modules expose MS1 and MS2 for standalone STEP/DIR microstep selection. BTT's V1.3 documentation gives this table (MS2 listed first):
 
 | MS2 | MS1 | STEP input resolution |
 |---|---|---:|
 | GND | GND | 8 |
-| GND | VIO | 32 |
-| VIO | GND | 64 |
+| GND | VIO | 2 |
+| VIO | GND | 4 |
 | VIO | VIO | 16 |
 
-This is not the same mapping as TMC2208. The driver's internal interpolation can provide up to 256 microsteps, but the external step input resolution remains the selected value above. The firmware's steps/mm and the F6 socket jumper routing must match the actual selected input resolution.
+**Important revision correction:** do not reuse the TMC2209 V1.2 table for V1.3. BTT documents 2/4/8/16 input microsteps for V1.3; its V1.2 material has a different published table. Internal interpolation is separate from the external STEP input resolution. The firmware's steps/mm and the F6 socket jumper routing must match the actual selected input resolution.
 
 For BTT TMC2209 V1.2, BTT documents current adjustment through VREF in standalone mode. Do not use a generic VREF value: set current for the actual motor, carrier sense-resistor value/revision, cooling and application. The V1.2 documentation formula is revision-specific; verify the exact carrier revision and sense resistors before using it. The V1.3 family has different published current specifications and layout details.
 
@@ -78,3 +78,13 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 - `Firmware/config.h` has TMC2130 SPI constants defined globally. Their presence alone does not prove the TMC2130 driver code is compiled, but all build flags, includes, initialization and menu paths must be audited to ensure the FYSETC target does not select or reference the smart-driver implementation.
 - README identifies the existing port as using TMC2208 drivers in standalone mode and explicitly lists fan check as disabled. The new target must not simply inherit the legacy assumptions; the user's actual carriers are BTT-style TMC2209, also used without UART.
 - The existing README documents a CMake/Ninja build target named `MK25S-FYSETC-F6_ENGLISH`, which provides a useful starting point for reproducing the current community build. It is not yet evidence that this branch compiles against the official v3.14.1 baseline.
+
+
+## User-confirmed hardware
+
+- Driver modules: four BIGTREETECH TMC2209 V1.3 carriers.
+- Installation: FYSETC F6 V1.4 onboard driver sockets.
+- Socket jumpers: user reports the existing/default jumpers are still installed; no jumper changes have been made.
+- Driver connection: STEP/DIR/ENABLE only; no UART wiring or firmware driver communication.
+
+**Still unresolved:** "existing jumpers" does not identify their electrical state at each socket. Confirm the F6 V1.4 jumper diagram/schematic before deriving MS1/MS2 states. Do not infer the effective microstep setting from the presence of jumpers alone.
