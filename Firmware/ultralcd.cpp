@@ -6170,7 +6170,7 @@ bool lcd_selftest()
 		//current_position[X_AXIS] += 0;
 		current_position[Y_AXIS] += 4;
 #endif //TMC2130
-		raise_z(10);
+        if (!planner_aborted) raise_z(10);
         if (planner_aborted) _result = false;
         if (_result) {
             set_destination_to_current();
@@ -6264,7 +6264,7 @@ bool lcd_selftest()
         endstops_hit_on_purpose();
         homing_flag = false;
         lcd_reset_alert_level();
-        enqueuecommand_P(PSTR("M84"));
+        enqueuecommand_P(MSG_M84);
         lcd_update_enable(true);
 #ifdef TMC2130
         FORCE_HIGH_POWER_END;
@@ -6432,6 +6432,7 @@ static bool lcd_selfcheck_axis_sg(uint8_t axis) {
 #ifndef TMC2130
 static bool lcd_selfcheck_axis(int _axis, int _travel)
 {
+    if (planner_aborted) return false;
 	bool _stepdone = false;
 	bool _stepresult = false;
 	uint8_t _progress = 0;
@@ -6489,6 +6490,7 @@ static bool lcd_selfcheck_axis(int _axis, int _travel)
 
 		manage_heater();
 		manage_inactivity(true);
+        if (planner_aborted) return false;
 
 		(_travel_done <= _travel) ? _travel_done++ : _stepdone = true;
 
@@ -6525,6 +6527,7 @@ static bool lcd_selfcheck_axis(int _axis, int _travel)
 
 static bool lcd_selfcheck_pulleys(int axis)
 {
+    if (planner_aborted) return false;
 #ifdef MOTOR_CURRENT_PWM_XY_PIN
 	float tmp_motor_loud[3] = DEFAULT_PWM_MOTOR_CURRENT_LOUD;
 	float tmp_motor[3] = DEFAULT_PWM_MOTOR_CURRENT;
@@ -6604,6 +6607,7 @@ static bool lcd_selfcheck_pulleys(int axis)
 
 static bool lcd_selfcheck_endstops()
 {
+    if (planner_aborted) return false;
 	bool _result = true;
 
 	if (
