@@ -251,12 +251,6 @@ void __attribute__((noinline)) CardReader::cdroot(bool doPresort)
 }
 void CardReader::release()
 {
-  // A removed/released card cannot support resuming an SD print. Stop it
-  // through the normal print-abort path before invalidating the card state.
-  // Paused SD prints have sdprinting cleared, so also check the saved source.
-  if (sdprinting || (saved_printing && (saved_printing_type == PowerPanic::PRINT_TYPE_SD)))
-    print_stop(true);
-
   sdprinting = false;
   mounted = false;
   SERIAL_ECHO_START;
