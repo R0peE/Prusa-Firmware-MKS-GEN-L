@@ -3871,22 +3871,42 @@ void lcd_wizard(WizState state)
 		case S::Selftest:
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_WIZARD_SELFTEST));
 			wizard_event = lcd_selftest();
-			state = (wizard_event ? S::Restore : S::Failed);
+            if (planner_aborted) {
+                // Operator interrupted a motion test. Keep the wizard step pending.
+                state = S::Restore;
+                end = true;
+            } else {
+                state = (wizard_event ? S::Restore : S::Failed);
+            }
 			break;
 		case S::Xyz:
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_WIZARD_XYZ_CAL));
 			wizard_event = gcode_M45(false, 0);
-			state = (wizard_event ? S::Restore : S::Failed);
+            if (planner_aborted) {
+                // Do not convert an interrupted calibration into a setup failure.
+                state = S::Restore;
+                end = true;
+            } else {
+                state = (wizard_event ? S::Restore : S::Failed);
+            }
 			break;
 		case S::Z:
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_REMOVE_SHIPPING_HELPERS));
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_REMOVE_TEST_PRINT));
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_WIZARD_Z_CAL));
 			wizard_event = gcode_M45(true, 0);
-			if (!wizard_event) {
+            if (planner_aborted) {
+                state = S::Restore;
+                end = true;
+            } else if (!wizard_event) {
 				state = S::Failed;
 			} else {
 				raise_z_above(MIN_Z_FOR_SWAP);
+                if (planner_aborted) {
+                    state = S::Restore;
+                    end = true;
+                    break;
+                }
 				if(!MMU2::mmu2.Enabled()) {
 					//current filament needs to be unloaded and then new filament should be loaded
 					//start to preheat nozzle for unloading remaining PLA filament
