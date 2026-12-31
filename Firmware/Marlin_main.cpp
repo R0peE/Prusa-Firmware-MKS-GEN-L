@@ -2592,8 +2592,6 @@ static void gcode_G80()
     if (planner_aborted)
         return;
 
-    mesh_bed_leveling_flag = true;
-
     // Firstly check if we know where we are
     if (!(axis_known_position[X_AXIS] && axis_known_position[Y_AXIS] && axis_known_position[Z_AXIS])) {
         // We don't know where we are! HOME!
@@ -2603,6 +2601,10 @@ static void gcode_G80()
         enquecommand_front_P(G28W);
         return;
     }
+
+    // Only mark mesh leveling active once the required homing is complete.
+    // If the queued G28 is interrupted, the global flag must not remain set.
+    mesh_bed_leveling_flag = true;
 
 #if !defined(PINDA_THERMISTOR) && !defined(DISABLE_PINDA_TEMP_COMPENSATION)
     static bool run = false; // thermistor-less PINDA temperature compensation is running
