@@ -354,12 +354,11 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 
 ## Latest CI verification
 
-- GitHub Actions workflow run 39: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52879571769
+- GitHub Actions workflow run 47: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52881708775
 - Result: success. The English firmware build, all selected language variants and firmware HEX artifact upload completed successfully.
-- Built source commit: `1cb338acf108db924874f6c2ec6972a41adf3232`.
-- Artifact: `MK25S-FYSETC-F6-FIRMWARE` (ID `18293264528`), SHA-256 `88b8daeaf32516ff3000110ddb44e21006ac6a66eca2dbee3d5b9b8bdaf46d7b`; expiry 2027-03-31.
+- Built source commit: `340e74fec5b04b594aa5f274cabdcccc3cf40295`.
+- Artifact: `MK25S-FYSETC-F6-FIRMWARE` (ID `18294833241`), SHA-256 `9878463c7cb100889ee1e8ebad28557e27c7b319a76280c3be93c83ae9a43eee`; expiry 2027-03-31.
 - CI verifies compilation and artifact creation only. It does not validate physical pin routing, jumper states, motor directions, thermistor accuracy, fan/bed electrical interaction, LCD/SD wiring or calibration behavior.
-
 
 ## Analog/digital pin-alias check
 
