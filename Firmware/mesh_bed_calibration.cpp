@@ -2897,9 +2897,11 @@ bool sample_mesh_and_store_reference()
         if (!homeaxis(Z_AXIS) || planner_aborted) goto end;
 		if (planner_aborted) goto end;
         if (!find_bed_induction_sensor_point_z()) //Z crash or deviation > 50um
-		{
-			kill(_T(MSG_BED_LEVELING_FAILED_POINT_LOW));
-		}
+        {
+            if (planner_aborted) goto end;
+            kill(_T(MSG_BED_LEVELING_FAILED_POINT_LOW));
+        }
+        if (planner_aborted) goto end;
         mbl.set_z(0, 0, current_position[Z_AXIS]);
     }
     static_assert(MESH_MEAS_NUM_X_POINTS * MESH_MEAS_NUM_Y_POINTS <= 255, "overflow.....");
@@ -2925,9 +2927,11 @@ bool sample_mesh_and_store_reference()
 #endif /* MESH_BED_CALIBRATION_SHOW_LCD */
 		if (planner_aborted) goto end;
         if (!find_bed_induction_sensor_point_z()) //Z crash or deviation > 50um
-		{
-			kill(_T(MSG_BED_LEVELING_FAILED_POINT_LOW));
-		}
+        {
+            if (planner_aborted) goto end;
+            kill(_T(MSG_BED_LEVELING_FAILED_POINT_LOW));
+        }
+        if (planner_aborted) goto end;
         // Get cords of measuring point
 
         mbl.set_z(ix, iy, current_position[Z_AXIS]);
