@@ -405,6 +405,7 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 
 - The final active F6 map is internally consistent with the target-specific source paths reviewed: X/Y/Z/E STEP/DIR/ENABLE; X/Y MIN switches and Z_MIN/SuperPINDA; hotend heater D5 / ADC12; bed heater D8 / ADC15; part fan D44; hotend fan D45; beeper D37; LCD D16/D17/D23/D25/D27/D29; encoder D31/D33/click D35; kill D41; SD detect D49 and SPI D50-D53; IR filament sensor D62; software I2C D20/D21.
 - Timer ownership, output-compare disconnection and GPIO/software-PWM fan selection are documented in the earlier timer audit. The analog A12 vs digital D12 naming overlap is intentional; the unused A7 probe-thermistor alias conflicts with D61/Y_DIR only if the disabled `PINDA_THERMISTOR` option is enabled.
+- This repository's local board identifier is `BOARD_FYSETC_F6` (1142 in `boards.h`), which selects `pins_FYSETC_F6.h`. This is the board enum used by this Prusa firmware fork; it is distinct from the `BOARD_FYSETC_F6_14` identifier in FYSETC's separate Arduino/Marlin addon instructions.
 - The board header describes F6 1.3/1.4, but the user's board is F6 V1.4. Firmware source confirms the MCU pin mapping; it cannot establish connector orientation, board-revision copper routing, jumper electrical state, MOSFET polarity or peripheral power levels. Those remain hardware verification items.
 
 
