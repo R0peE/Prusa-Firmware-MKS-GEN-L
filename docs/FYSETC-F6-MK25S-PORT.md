@@ -118,7 +118,6 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 
 
 ## Working microstep target (user decision)
-
 - Use **1/16 external STEP input microsteps** as the user-confirmed firmware target for all four BTT TMC2209 V1.3 carriers.
 - For the BTT TMC2209 V1.3 standalone table above, this corresponds to MS2=VIO and MS1=VIO.
 - Treat the existing hardware pin configuration as settled per the user's confirmation. No additional JP6 or MS1/MS2 investigation is planned.
@@ -238,7 +237,6 @@ Source-reviewed on the feature branch; no hardware motion has been performed.
 - The calibration search uses the Z_MIN/SuperPINDA input as its stop callback. No separate probe pin or TMC diagnostic input is assumed.
 
 ### Self-test behavior
-
 - In the non-TMC build, the LCD self-test checks X, Y and Z by moving the relevant axis in small increments toward MIN and polling all three MIN input states. It distinguishes a missing expected endstop from an unexpected other-axis trigger.
 - The self-test's Z phase starts from the bed reference location, raises Z for clearance, and then performs its Z-axis check. The same Z polarity macro is used by the self-test and the calibration code.
 
@@ -357,8 +355,7 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 
 - A runtime audit found that the inherited tone04.c timer4_set_fan0() did not actually use EXTRUDER_0_AUTO_FAN_PIN as a hardware-routing selector. Its PWM implementation always enabled Timer4 channel C (OC4C), which is ATmega2560 Arduino D8. On the FYSETC F6, D8 is HEATER_BED_PIN, while the hotend fan is physically mapped to D45/PL4. The original MK25S/RAMBo mapping used D8 for the hotend fan, so this hidden assumption was valid there but not on F6.
 - The F6 variant now defines EXTRUDER_AUTO_FAN_USE_GPIO. Under this target-specific option, timer4_set_fan0() drives the configured D45 GPIO directly as on/off and does not enable OC4C or scale OCR4C during tone generation. The generic Timer4C PWM path remains unchanged for existing boards.
-- This binary fan mode is sufficient for the F6 configuration: EXTRUDER_AUTO_FAN_SPEED is 255, the automatic control switches the fan fully on above 50 degrees C (and on when a temperature error forces cooling), and no EXTRUDER_ALTFAN_DETECT mode is enabled. A compile-time guard rejects enabling that unsupported alternate-fan mode on this target.
-- Timer4 remains the beeper/tone timer. Its OC4C output is left disconnected, so it no longer competes with the D8 bed-heater software-PWM output. The hotend fan is switched on D45 directly. D44 remains the part-cooling fan output.
+- This binary fan mode is sufficient for the F6 configuration: EXTRUDER_AUTO_FAN_SPEED is 255, the automatic control switches the fan fully on above 50 degrees C (and on when a temperature error forces cooling), and no EXTRUDER_ALTFAN_DETECT mode is enabled. A compile-time guard rejects enabling that unsupported alternate-fan mode on this target.- Timer4 remains the beeper/tone timer. Its OC4C output is left disconnected, so it no longer competes with the D8 bed-heater software-PWM output. The hotend fan is switched on D45 directly. D44 remains the part-cooling fan output.
 - CI verification after this source correction: GitHub Actions run 35, 52878902591, completed successfully. Both the English build and all selected language variants passed, and the MK25S-FYSETC-F6-FIRMWARE artifact was uploaded (artifact ID 18294496982, SHA-256 45f423de64f93d31574acf21d3d88e9c226665f61414aa2faff9054fd218c670). This confirms compilation only; fan/bed electrical behavior still requires bench validation.
 
 
@@ -477,8 +474,7 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 
 ## Runtime audit: startup GPIO and timer output states
 
-- `setup_killpin()` configures the F6 kill input D41 as input with pull-up. LCD initialization similarly configures the encoder inputs and SD-detect D49 with pull-up; the SD detect logic is active-low. The selected digital IR filament sensor is initialized later in startup on D62 with its pull-up enabled.
-- `soft_pwm_init()` configures the hotend heater D5, bed heater D8 and part-cooling fan D44 as outputs. On an AVR reset their output latches start low; the software-PWM state starts at zero and the heater PID targets are zero unless a later command requests heat. This is the source-level startup expectation, not a measured power-on waveform.
+- `setup_killpin()` configures the F6 kill input D41 as input with pull-up. LCD initialization similarly configures the encoder inputs and SD-detect D49 with pull-up; the SD detect logic is active-low. The selected digital IR filament sensor is initialized later in startup on D62 with its pull-up enabled.- `soft_pwm_init()` configures the hotend heater D5, bed heater D8 and part-cooling fan D44 as outputs. On an AVR reset their output latches start low; the software-PWM state starts at zero and the heater PID targets are zero unless a later command requests heat. This is the source-level startup expectation, not a measured power-on waveform.
 - `timer4_init()` configures the beeper D37 and the F6 hotend-fan D45 as outputs. Timer4 compare outputs are initialized disconnected; the F6 fan path subsequently uses direct GPIO on D45, so Timer4C/OC4C cannot drive D8. The temperature manager configures Timer5 in CTC mode and explicitly disconnects compare outputs A/B and, through the F6 `TEMP_TIM_DISABLE_COMC` option, channel C. This preserves D44/D45 as GPIO/software-PWM outputs rather than letting Timer5 hardware compare logic take ownership.
 - F6 has no active `PS_ON_PIN`, `SUICIDE_PIN` or `CONTROLLERFAN_PIN`; `setup_powerhold()` therefore does not configure a PSU latch or switch the external supply. D41 kill input is a firmware stop/reset request, not a mains/DC disconnect.
 - No active duplicate assignment or timer ownership conflict was identified in the startup paths reviewed. Physical output polarity, MOSFET behavior, connector mapping and power-up transients remain unverified on the F6 V1.4 board. Before connecting heaters, verify D5/D8 remain inactive at reset and idle, and verify D44/D45 and D37 independently with safe loads.
@@ -582,3 +578,39 @@ These checks have not been performed on the physical F6 printer. CI compilation 
 - **Physical boundary:** source review cannot establish the actual LCD cable orientation, card-detect switch polarity, connector continuity or SD socket power/level behavior. These are bring-up checks, not reasons for speculative firmware changes.
 
 This completes the source-level review of the remaining LCD kill and SD initialization interfaces. The outstanding work is physical validation on the assembled printer.
+
+
+## Constraints for future maintenance and AI-assisted changes
+
+This section is normative for anyone (human or AI-assisted) modifying this port. The goal is a faithful MK2.5S port to the FYSETC F6, not a redesign of Prusa firmware.
+
+### Preserve upstream behaviour
+
+- Treat the official Prusa MK25S implementation as the behavioural baseline; preserve its established motion, homing, calibration, wizard, self-test, G-code, pause/resume, SD-print and thermal-fault flows.
+- Make the smallest change that addresses a demonstrated FYSETC F6 hardware or build incompatibility, and prefer board/variant-specific definitions and compile-time guards over changes to shared runtime logic.
+- Do not add generic defensive checks, broad refactors, cleanup, new abort/recovery semantics, or speculative safety hardening merely because they appear desirable; require a concrete F6-specific failure or documented hardware constraint.
+- Do not change another board's behaviour as a side effect; retain the MKS GEN L build as a regression target for shared-source changes.
+- Do not change EEPROM record layout/version or reinterpret legacy fields unless a separately reviewed migration is genuinely required.
+
+### F6 hardware constraints that must remain explicit
+
+- Target the FYSETC F6 V1.4 / ATmega2560 and the original MK2.5S 12 V electrical system described in the user-confirmed hardware section; do not infer supply voltage from schematic net labels.
+- Keep the four driver interfaces as ordinary STEP/DIR/ENABLE standalone drivers; no UART/SPI communication, TMC2130 features, sensorless homing, StallGuard, firmware current control, or runtime microstep switching is part of this target.
+- Treat the current user-accepted driver socket configuration and 1/16 external STEP resolution as settled; do not reopen jumper/MS1/MS2 research unless the user reports a hardware change or a concrete fault.
+- Keep the F6-specific timer ownership and output routing intact: Timer1 stepper scheduling, Timer2 system time/software PWM, Timer4 beeper, and Timer5 temperature management; verify a real timer/pin conflict before changing ownership.
+- Retain the F6 `OLD_BED_HEATER` software-PWM route to D8/PH5; the inherited Timer0 OC0B output is D4/PG5 and is not the F6 bed output. Preserve the F6-specific Timer0 OC0B/overflow shutdown and the bed-disable behaviour used during mesh/PINDA measurements.
+- Keep part cooling on D44/PL5 and the hotend fan on D45/PL4; the latter is direct GPIO on this target. FAN2/D46 remains unassigned and must not be repurposed without confirmed wiring and an explicit decision.
+- Keep fan RPM checking disabled unless the required F6 tachometer wiring and interrupt implementation are demonstrated; do not infer fan-check capability from another board variant.
+- The SuperPINDA is a digital Z_MIN probe with no thermistor output on this setup; keep the PINDA thermistor channel and legacy bed-temperature-based compensation disabled. Do not map the A7 alias because it conflicts with F6 Y direction D61.
+- Preserve the verified F6 LCD/encoder, kill, SD SPI/card-detect and filament-sensor pin mappings; source agreement is not a substitute for checking physical connector orientation and signal polarity during bring-up.
+- Leave the shared upstream M42/M226 sensitive-pin policy unchanged; do not expand global protected-pin lists for this port without a demonstrated F6-specific requirement.
+
+### Evidence and validation rules
+
+- Before proposing a hardware-related code change, identify the exact source path, pin/timer/peripheral involved, the F6-specific reason it is wrong, and the authoritative evidence (F6 V1.4 schematic, vendor pin header, measured behaviour, or reproducible build failure).
+- Keep source-verified facts, user-confirmed wiring/settings, and physically measured/validated behaviour clearly distinguished; never present a schematic cross-check or successful compile as hardware validation.
+- After source changes, build `MK25S-FYSETC-F6_ENGLISH`, `MK25S-FYSETC-F6-All-Languages`, and `MK25S-MKS-GEN-L_ENGLISH` when shared code is affected; inspect CI results and report exactly what passed.
+- Do not flash or run the printer solely because a build succeeds; heater, thermistor, endstop, probe, motor direction, fan and connector checks remain controlled hardware bring-up tasks.
+- Keep documentation aligned with the actual code and current hardware decisions; remove stale claims when behaviour is reverted, and do not describe unverified hardware assumptions as facts.
+
+When an AI assistant is asked to continue this project, it should read this document and the relevant active source files first, state the narrow F6-specific rationale for each proposed code change, and avoid changing unrelated Prusa behaviour. If no concrete F6-specific defect is found, the correct outcome is to leave the firmware unchanged and document the audit result.
