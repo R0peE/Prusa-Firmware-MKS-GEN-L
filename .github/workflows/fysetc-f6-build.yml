@@ -41,6 +41,11 @@ jobs:
             -DFW_VARIANTS=MK25S-FYSETC-F6
           ninja MK25S-FYSETC-F6_ENGLISH
 
+      - name: Build all selected language variants
+        run: |
+          cd build
+          ninja MK25S-FYSETC-F6-All-Languages
+
       - name: Upload firmware HEX
         uses: actions/upload-artifact@v4
         with:
