@@ -553,8 +553,11 @@ These findings are source-level behaviour checks. They do not establish safe har
 These checks have not been performed on the physical F6 printer. CI compilation does not validate motion-state recovery or physical stop timing.
 
 
-### Homing interruption limitation identified
+### G28 interruption handling
 
-- The G28 implementation sets `homing_flag` before its homing sequence and clears it only on the normal exit path. Its internal synchronized moves do not consistently test `planner_aborted` before continuing with subsequent homing operations.
-- Therefore, a stop or thermal interruption during G28 may leave homing-related state or position assumptions requiring further review. This is separate from the G80 abort cleanup fixed above. No speculative G28 control-flow change was made in this pass because safely unwinding homing also requires restoring the temporarily disabled mesh transform, endstop state, feedrate state and known-position flags.
-- Treat an interrupted G28 as an invalid-position event: do not continue printing or calibration. Resolve the cause, inspect endstop/probe state, and perform a fresh supervised homing sequence before relying on coordinates.
+- The standalone/non-TMC `homeaxis()` path now checks `planner_aborted` after every synchronized homing move and returns failure immediately. An X/Y axis is marked known only after its final post-home move completes; Z is marked known only after its final approach completes.
+- G28 checks the result of each axis-homing operation and checks synchronized quick-home, safe-positioning and final moves. It does not continue to assign home coordinates after an interrupted move.
+- The G28 abort cleanup restores the saved feedrate/feedmultiply and original endstop-enable state, disables mesh leveling rather than trusting a partially interrupted calibration transform, reads the actual XYZ stepper positions, restores the XY world-correction matrix, and synchronizes the planner to that position. It then invalidates all XYZ known-position flags and clears `homing_flag`.
+- If the initial Z safety lift is interrupted before G28 changes coordinate transforms or endstop-move settings, G28 invalidates all XYZ positions and clears `homing_flag` without attempting the later homing sequence.
+- After any interrupted G28, resolve the cause, inspect endstop/probe state, and perform a fresh supervised homing sequence before relying on coordinates. Mesh leveling is left inactive and must be re-established through the normal calibration/mesh procedure.
+- This change covers the F6 standalone/non-TMC homing path. The separate `home_xy()` helper used by the M45 XYZ-calibration flow is still a distinct interruption path and remains under review.
