@@ -2441,6 +2441,9 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 		}
 		result = calculate_machine_skew_and_offset_LS(pts, 4, bed_ref_points_4, vec_x, vec_y, cntr, verbosity_level);
 		delay_keep_alive(0); //manage_heater, reset watchdog, manage inactivity
+        // Do not activate or persist a fitted matrix if the calibration was interrupted.
+        if (planner_aborted)
+            return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 
 		if (result >= 0) {
             DBG(_n("Calibration success.\n"));
