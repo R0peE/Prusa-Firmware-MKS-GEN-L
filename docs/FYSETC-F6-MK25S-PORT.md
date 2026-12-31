@@ -20,11 +20,10 @@ The official MK25S RAMBo13a variant is the reference for printer behavior and de
 
 - The existing FYSETC F6 pin header targets ATmega2560.
 - The existing X/Y/Z/E0 STEP, DIR, ENABLE and physical endstop pin assignments correspond to the ATmega2560 port mapping published in the Klipper FYSETC F6 reference configuration.
-- The existing header assigns the LCD, encoder and beeper signals. It defines `FAN_PIN=45`, `FAN_1_PIN=-1`, while the variant assigns the hotend auto-fan to pin 44. These are two distinct outputs in the firmware even though the legacy header only names one as the primary fan.
-- There is a fan-output discrepancy to resolve: the old Prusa port assigns part cooling to Arduino pin 45 and hotend cooling to 44, while the FYSETC/Klipper reference labels PL5 (Arduino 44) as the part-cooling fan and PL4 (Arduino 45) as the hotend fan. Do not change these assignments until the V1.4 schematic and actual connector wiring confirm which is correct.
-- The existing variant does not enable `FANCHECK`; its tachometer pin definitions are commented out. Consequently, the current port does not provide Prusa fan RPM checking.
-- The existing variant adds `OLD_BED_HEATER` and extends the PWM motor-current configuration condition to include FYSETC F6. These are legacy board-specific behaviors and need to be traced before retaining or removing them.
-- The existing variant differs from stock MK25S RAMBo13a in Z endstop polarity, Z direction, E direction, fan-check enablement, hotend auto-fan output, and board current-control configuration. Those differences must not be copied blindly into a new implementation.
+- The corrected header assigns part cooling to D44/PL5 and the hotend auto-fan to D45/PL4. The F6 hotend fan is driven as on/off GPIO because the inherited Timer4C PWM output is D8, which is the F6 bed-heater output.
+- The F6 variant does not enable `FANCHECK`; tachometer pin definitions remain commented out. Consequently, this port does not provide automatic fan RPM checking.
+- The F6 target retains `OLD_BED_HEATER` because the MK52 bed output requires the dedicated software-PWM path. It does not define the RAMBo motor-current PWM interface; current is adjusted on the standalone driver carriers.
+- The F6 variant differs from stock MK25S RAMBo13a in Z endstop polarity and Z direction. Those differences must not be copied blindly or normalized without hardware evidence.
 - FYSETC's F6 documentation distinguishes driver jumper configurations: A4988/DRV8825-class modules use the JP6 arrangement; TMC2208 standalone uses JP1 (2–3) together with JP6; TMC2130 uses a different SPI-oriented arrangement. The documentation does not explicitly list TMC2209, so do not assume the TMC2208 jumper recipe is automatically correct for every BTT TMC2209 carrier revision.
 
 ### BTT TMC2209 standalone configuration
