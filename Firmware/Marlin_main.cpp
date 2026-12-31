@@ -2288,13 +2288,16 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
 }
 
 /**/
-void home_xy()
+bool home_xy()
 {
     set_destination_to_current();
-    homeaxis(X_AXIS);
-    homeaxis(Y_AXIS);
+    if (!homeaxis(X_AXIS))
+        return false;
+    if (!homeaxis(Y_AXIS))
+        return false;
     plan_set_position_curposXYZE();
     endstops_hit_on_purpose();
+    return true;
 }
 
 void refresh_cmd_timeout(void)
@@ -3054,10 +3057,19 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 
 	// Home in the XY plane.
 	//set_destination_to_current();
+	bool original_endstops_state = enable_endstops(true);
 	int l_feedmultiply = setup_for_endstop_move();
 	lcd_display_message_fullscreen_P(_T(MSG_AUTO_HOME));
   raise_z_above(MESH_HOME_Z_SEARCH);
-	home_xy();
+	if (planner_aborted || !home_xy()) {
+		cleanup_aborted_g28(l_feedmultiply, original_endstops_state);
+		lcd_update_enable(true);
+#ifdef TMC2130
+		FORCE_HIGH_POWER_END;
+#endif // TMC2130
+		FORCE_BL_ON_END;
+		return false;
+	}
 
 	enable_endstops(false);
 	current_position[X_AXIS] += 5;
@@ -3165,10 +3177,18 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 					mbl.reset();
 					world2machine_reset();
 					// Home in the XY plane.
-					int l_feedmultiply = setup_for_endstop_move();
-					home_xy();
+					int fine_feedmultiply = setup_for_endstop_move();
+					if (planner_aborted || !home_xy()) {
+						cleanup_aborted_g28(fine_feedmultiply, original_endstops_state);
+						lcd_update_enable(true);
+#ifdef TMC2130
+						FORCE_HIGH_POWER_END;
+#endif // TMC2130
+						FORCE_BL_ON_END;
+						return false;
+					}
 					result = improve_bed_offset_and_skew(1, verbosity_level, point_too_far_mask);
-					clean_up_after_endstop_move(l_feedmultiply);
+					clean_up_after_endstop_move(fine_feedmultiply);
 					// Print head up.
 					current_position[Z_AXIS] = MESH_HOME_Z_SEARCH;
 					plan_buffer_line_curposXYZE(homing_feedrate[Z_AXIS] / 40);
