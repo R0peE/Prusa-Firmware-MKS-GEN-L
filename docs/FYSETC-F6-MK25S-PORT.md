@@ -497,6 +497,6 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 ## Stepper GPIO startup latch ordering
 
 - The shared `st_init()` path now writes the intended inactive state to each driver-enable pin before switching it to output. This avoids the brief active-low enable window that could occur when an output pin's reset-default low latch was exposed before the previous initialization code wrote HIGH.
-- STEP pins (including optional secondary/debug step pins) now have their configured idle level written before changing direction to output. DIR pins likewise preload their configured inversion level before output enable.
+- STEP pins (including optional secondary/debug step pins) now have their configured idle level written before changing direction to output. X/Y/Z DIR pins likewise preload their configured inversion level before output enable; the legacy E direction pin has no corresponding inversion macro in this firmware and retains its original output initialization.
 - These are latch-ordering changes only; enable polarity, direction inversion, step polarity, timer scheduling and motion planning are unchanged. The F6's drivers should remain disabled during initialization.
 - This is not a substitute for checking driver-enable polarity on the actual F6/carrier combination. First power-on validation should confirm all four drivers remain disabled until a commanded move, and that no axis twitches during reset or startup.
