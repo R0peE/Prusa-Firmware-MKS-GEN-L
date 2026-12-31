@@ -176,3 +176,11 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 - The configured safety limits also match the MK25S reference: hotend maximum 305°C for the standard thermistor configuration and bed maximum 125°C.
 - The F6-specific analog routing is hotend ADC12 / A12 and bed ADC15 / A15. This agrees with the F6 pin map and the ADC mask fixed above.
 - These are configuration-level comparisons only. Validate displayed room-temperature readings against an independent thermometer before enabling either heater, then test each heater separately under supervision.
+
+
+## Published CI artifact
+
+- GitHub Actions run 25 passed for commit `22646df4`, including English and all selected language variants.
+- Artifact: `MK25S-FYSETC-F6-FIRMWARE` (8,460,350 bytes), containing the generated HEX files and multilingual release ZIP.
+- Artifact SHA-256: `562d1b47c1a27926ab6921774ed7fe2afe3fc504ae5d60268d2c59f15eb8ac1c`.
+- Artifact is available from the Actions run page: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52875129732
