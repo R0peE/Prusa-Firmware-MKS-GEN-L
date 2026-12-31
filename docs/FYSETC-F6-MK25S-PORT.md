@@ -492,3 +492,11 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - F6 previously defined `PINDA_TEMP_COMP`, which exposed the Settings → SuperPINDA toggle and its EEPROM write function despite the runtime compensation predicate being absent. That made the visible toggle ineffective and misleading on this target.
 - The F6 variant no longer defines `PINDA_TEMP_COMP`. This hides only the unsupported override UI/function for F6; it does not change the EEPROM layout, SuperPINDA Z_MIN probing, the mesh algorithm, or the separate no-thermistor temperature-calibration path.
 - The separate `EEPROM_TEMP_CAL_ACTIVE` behaviour is deliberately unchanged. Its exact intended use with this SuperPINDA/no-thermistor hardware still requires functional validation; do not treat the removed UI toggle as a control for that path.
+
+
+## Stepper GPIO startup latch ordering
+
+- The shared `st_init()` path now writes the intended inactive state to each driver-enable pin before switching it to output. This avoids the brief active-low enable window that could occur when an output pin's reset-default low latch was exposed before the previous initialization code wrote HIGH.
+- STEP pins (including optional secondary/debug step pins) now have their configured idle level written before changing direction to output. DIR pins likewise preload their configured inversion level before output enable.
+- These are latch-ordering changes only; enable polarity, direction inversion, step polarity, timer scheduling and motion planning are unchanged. The F6's drivers should remain disabled during initialization.
+- This is not a substitute for checking driver-enable polarity on the actual F6/carrier combination. First power-on validation should confirm all four drivers remain disabled until a commanded move, and that no axis twitches during reset or startup.
