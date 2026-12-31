@@ -53,10 +53,7 @@ jobs:
         run: |
           mkdir build-mks-gen-l
           cd build-mks-gen-l
-          cmake .. -G Ninja \\
-            -DCMAKE_BUILD_TYPE=Release \\
-            -DCMAKE_TOOLCHAIN_FILE=../cmake/AvrGcc.cmake \\
-            -DFW_VARIANTS=MK25S-MKS-GEN-L
+          cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=../cmake/AvrGcc.cmake -DFW_VARIANTS=MK25S-MKS-GEN-L
           ninja MK25S-MKS-GEN-L_ENGLISH
 
       - name: Upload firmware HEX
