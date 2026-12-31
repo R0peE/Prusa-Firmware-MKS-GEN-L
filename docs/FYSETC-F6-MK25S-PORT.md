@@ -28,7 +28,7 @@ The official MK25S RAMBo13a variant is the reference for printer behavior and de
 
 ### BTT TMC2209 standalone configuration
 
-The BTT-style TMC2209 V1.3 modules expose MS1 and MS2 for standalone STEP/DIR microstep selection. BTT's V1.3 documentation gives this table (MS2 listed first):
+The BTT TMC2209 V1.3 modules expose MS1 and MS2 for standalone STEP/DIR microstep selection. The TMC2209 datasheet lists the pin pair as MS2, MS1; BTT's V1.3 documentation confirms these standalone settings:
 
 | MS2 | MS1 | STEP input resolution |
 |---|---|---:|
@@ -39,9 +39,11 @@ The BTT-style TMC2209 V1.3 modules expose MS1 and MS2 for standalone STEP/DIR mi
 
 **Important revision correction:** for the BTT TMC2209 V1.3 carrier, the standalone MS-pin choices are 1/8, 1/32, 1/64 and 1/16—not 1/2 and 1/4. The desired 1/16 external STEP resolution is selected with both MS1 and MS2 high (VIO). Internal interpolation is separate from the external STEP input resolution. The firmware's steps/mm and the F6 socket jumper routing must match the actual selected input resolution.
 
-For BTT TMC2209 V1.2, BTT documents current adjustment through VREF in standalone mode. Do not use a generic VREF value: set current for the actual motor, carrier sense-resistor value/revision, cooling and application. The V1.2 documentation formula is revision-specific; verify the exact carrier revision and sense resistors before using it. The V1.3 family has different published current specifications and layout details.
+Do not carry over a V1.2 current formula or VREF assumption to the V1.3 carrier. Current configuration is a separate hardware task and must be based on the exact motor and V1.3 carrier specifications; no current value is assumed by this firmware port.
 
 **Open hardware confirmation:** record the exact revision printed on each of the four BTT modules (for example V1.2 or V1.3), and confirm the F6 V1.4 socket jumpers and whether the board's MS1/MS2 nets are actually routed to those carrier pins in the chosen jumper configuration. Until this is confirmed, do not enable firmware-controlled MS1/MS2 selection and do not assume the old `X_MS1_PIN` / `X_MS2_PIN` definitions are usable.
+
+References: [BTT TMC2209 V1.3 documentation](https://global.bttwiki.com/TMC2209.html), [TMC2209 datasheet, revision 1.09](https://www.analog.com/media/en/technical-documentation/data-sheets/TMC2209_datasheet_rev1.09.pdf), [FYSETC F6 board documentation](https://github.com/FYSETC/FYSETC-F6).
 
 ## Items requiring schematic-level verification
 
