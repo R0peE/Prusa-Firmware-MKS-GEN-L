@@ -73,8 +73,8 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 
 ## Additional configuration audit findings
 
-- The community `Firmware/config.h` currently selects only ADC channels 12 and 15 for the FYSETC F6 (hotend and bed). However, the FYSETC pin header also defines `TEMP_PINDA_PIN=7`, and the MK25S variant enables `TEMP_SENSOR_PINDA` plus SuperPINDA temperature compensation. This is a potential functional mismatch: trace the PINDA temperature sampling path and include ADC channel 7 if the firmware actually reads it on this board. Do not silently drop SuperPINDA temperature support.
-- The community language-group condition is written as `(MOTHERBOARD != BOARD_MKS_GEN_L) || (MOTHERBOARD != BOARD_FYSETC_F6)`. For either supported board this expression is always true. If the intent is to exclude both MKS and FYSETC boards, it must use logical AND. Confirm the intended language behavior before changing it.
+- The FYSETC pin header defines `TEMP_PINDA_PIN=7`, but the header does not define `PINDA_THERMISTOR` (the legacy define is commented out). The MK25S variant enables `SUPERPINDA_SUPPORT` and `PINDA_TEMP_COMP`; in this configuration the firmware follows the thermistor-less SuperPINDA compensation path and uses bed-temperature-based calibration. `temperature.cpp` only samples ADC channel 7 inside `#ifdef PINDA_THERMISTOR`, so the current two-channel ADC mask (hotend 12, bed 15) is consistent with the selected SuperPINDA path. Do not enable `PINDA_THERMISTOR` or add ADC channel 7 unless the physical probe actually provides a thermistor output and the full thermal path is configured.
+- The community language-group condition originally used logical OR, which evaluates true for every motherboard. It has been corrected to logical AND so community language group 1 is excluded for both MKS GEN L and FYSETC F6, matching the surrounding board-specific condition intent.
 - `Firmware/config.h` has TMC2130 SPI constants defined globally. Their presence alone does not prove the TMC2130 driver code is compiled, but all build flags, includes, initialization and menu paths must be audited to ensure the FYSETC target does not select or reference the smart-driver implementation.
 - README identifies the existing port as using TMC2208 drivers in standalone mode and explicitly lists fan check as disabled. The new target must not simply inherit the legacy assumptions; the user's actual carriers are BTT-style TMC2209, also used without UART.
 - The existing README documents a CMake/Ninja build target named `MK25S-FYSETC-F6_ENGLISH`, which provides a useful starting point for reproducing the current community build. It is not yet evidence that this branch compiles against the official v3.14.1 baseline.
@@ -98,3 +98,12 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 - Configure the firmware's steps/mm and any driver-specific step pulse assumptions consistently for 1/16 input microsteps. Do not confuse the carrier's internal interpolation with the external STEP input resolution.
 - Keep the generic STEP/DIR/ENABLE implementation; do not add UART or runtime microstep switching.
 - Revisit this decision only if the physical socket routing or a later driver choice requires a different external STEP resolution.
+
+
+## Initial implementation changes
+
+- FYSETC F6 MS1/MS2 pin macros for X, Y, Z and E0 are now set to `-1`. This prevents the inherited generic microstep setup path and M350/M351 handlers from driving MCU pins for driver microstep selection. Microstep resolution is a fixed hardware configuration selected at the driver sockets/carriers; the firmware does not dynamically switch it.
+- The MK25S-FYSETC-F6 default axis steps are written explicitly as `{100, 100, 400, 133}`. The Z value is numerically identical to the previous `3200/8`; this makes the intended 1/16 external STEP configuration easier to audit.
+- Corrected the community language group condition from logical OR to logical AND, so the MKS GEN L and FYSETC F6 targets are excluded from that community language group as intended.
+- No TMC2130 support is enabled by the FYSETC variant. TMC2130 source files remain in the common source list, but their driver-specific code is guarded by `#ifdef TMC2130`; continue auditing the compile definitions and runtime menu paths before treating the driver integration as complete.
+- The repository's current GitHub Actions build workflow does not trigger on pushes to this feature branch (its push filter is limited to `MK3` / `MK3_*` branches and version tags). These changes have been reviewed through source inspection but have **not** yet been compile-tested. A dedicated feature-branch build or pull request CI run is still required.
