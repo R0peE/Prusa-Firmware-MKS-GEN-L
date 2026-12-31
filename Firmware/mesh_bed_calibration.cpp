@@ -896,18 +896,21 @@ void world2machine_update_current()
 
 static inline void go_xyz(float x, float y, float z, float fr)
 {
+    if (planner_aborted) return;
     plan_buffer_line(x, y, z, current_position[E_AXIS], fr);
     st_synchronize();
 }
 
 static inline void go_xy(float x, float y, float fr)
 {
+    if (planner_aborted) return;
     plan_buffer_line(x, y, current_position[Z_AXIS], current_position[E_AXIS], fr);
     st_synchronize();
 }
 
 static inline void go_to_current(float fr)
 {
+    if (planner_aborted) return;
     plan_buffer_line_curposXYZE(fr);
     st_synchronize();
 }
@@ -956,6 +959,7 @@ bool find_bed_induction_sensor_point_z(float minimum_z, uint8_t n_iter, int
     // move down until you find the bed
     current_position[Z_AXIS] = minimum_z;
     go_to_current(homing_feedrate[Z_AXIS]/60);
+    if (planner_aborted) goto error;
     // we have to let the planner know where we are right now as it is not where we said to go.
     update_current_position_z();
     if (! endstop_z_hit_on_purpose())
@@ -976,18 +980,22 @@ bool find_bed_induction_sensor_point_z(float minimum_z, uint8_t n_iter, int
 		current_position[Z_AXIS] += high_deviation_occured ? 0.5 : 0.2;
 		float z_bckp = current_position[Z_AXIS];
 		go_to_current(homing_feedrate[Z_AXIS]/60);
+    if (planner_aborted) goto error;
 		// Move back down slowly to find bed.
         current_position[Z_AXIS] = minimum_z;
 		//printf_P(PSTR("init Z = %f, min_z = %f, i = %d\n"), z_bckp, minimum_z, i);
         go_to_current(homing_feedrate[Z_AXIS]/(4*60));
+    if (planner_aborted) goto error;
         // we have to let the planner know where we are right now as it is not where we said to go.
         update_current_position_z();
 		//printf_P(PSTR("Zs: %f, Z: %f, delta Z: %f"), z_bckp, current_position[Z_AXIS], (z_bckp - current_position[Z_AXIS]));
 		if (fabs(current_position[Z_AXIS] - z_bckp) < 0.025) {
 			//printf_P(PSTR("PINDA triggered immediately, move Z higher and repeat measurement\n"));
 			raise_z(0.5);
+            if (planner_aborted) goto error;
 			current_position[Z_AXIS] = minimum_z;
             go_to_current(homing_feedrate[Z_AXIS]/(4*60));
+    if (planner_aborted) goto error;
             // we have to let the planner know where we are right now as it is not where we said to go.
 			update_current_position_z();
 		}
@@ -2254,15 +2262,18 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 		// Go up to z_initial.
 
 		go_to_current(homing_feedrate[Z_AXIS] / 60.f);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 		#ifdef SUPPORT_VERBOSITY
 		if (verbosity_level >= 20) {
 			// Go to Y0, wait, then go to Y-4.
 			current_position[Y_AXIS] = 0.f;
 			go_to_current(homing_feedrate[X_AXIS] / 60.f);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 			SERIAL_ECHOLNPGM("At Y0");
 			delay_keep_alive(5000);
 			current_position[Y_AXIS] = Y_MIN_POS;
 			go_to_current(homing_feedrate[X_AXIS] / 60.f);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 			SERIAL_ECHOLNPGM("At Y-4");
 			delay_keep_alive(5000);
 		}
@@ -2299,6 +2310,7 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 		#endif // SUPPORT_VERBOSITY
 
 		go_to_current(homing_feedrate[X_AXIS] / 60.f);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 		#ifdef SUPPORT_VERBOSITY
 		if (verbosity_level >= 10)
 			delay_keep_alive(3000);
@@ -2306,6 +2318,7 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 
         BedSkewOffsetDetectionResultType result;
         result = find_bed_induction_sensor_point_xy(verbosity_level);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
         switch(result){
             case BED_SKEW_OFFSET_DETECTION_POINT_NOT_FOUND:
                 return BED_SKEW_OFFSET_DETECTION_POINT_NOT_FOUND;
@@ -2322,9 +2335,11 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 			if (k == 0 || k == 1) {
 				// Improve the position of the 1st row sensor points by a zig-zag movement.
 				find_bed_induction_sensor_point_z();
+                if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 				int8_t i = 4;
 				for (;;) {
-					if (improve_bed_induction_sensor_point3(verbosity_level))
+					if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
+                    if (improve_bed_induction_sensor_point3(verbosity_level))
 						break;
 					if (--i == 0)
 						return BED_SKEW_OFFSET_DETECTION_POINT_NOT_FOUND;
@@ -2333,6 +2348,7 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 					enable_endstops(false);
 					enable_z_endstop(false);
 					go_to_current(homing_feedrate[Z_AXIS]);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 				}
 				if (i == 0)
 					// not found
@@ -2386,6 +2402,7 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 				// Show the zero. Test, whether the Y motor skipped steps.
 				current_position[Y_AXIS] = MANUAL_Y_HOME_POS;
 				go_to_current(homing_feedrate[X_AXIS] / 60.f);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 				delay_keep_alive(3000);
 			}
 			#endif // SUPPORT_VERBOSITY
@@ -2408,6 +2425,7 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 				current_position[X_AXIS] = pts[mesh_point * 2];
 				current_position[Y_AXIS] = pts[mesh_point * 2 + 1];
 				go_to_current(homing_feedrate[X_AXIS] / 60);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 				delay_keep_alive(3000);
 			}
 		}
@@ -2473,6 +2491,7 @@ BedSkewOffsetDetectionResultType find_bed_offset_and_skew(int8_t verbosity_level
 					current_position[X_AXIS] = BED_X(ix * 3);
 					current_position[Y_AXIS] = BED_Y(iy * 3);
 					go_to_current(homing_feedrate[X_AXIS] / 60);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 					delay_keep_alive(3000);
 				}
 			}
@@ -2541,15 +2560,18 @@ BedSkewOffsetDetectionResultType improve_bed_offset_and_skew(int8_t method, int8
         enable_endstops(false);
         enable_z_endstop(false);
         go_to_current(homing_feedrate[Z_AXIS]/60);
+        if (planner_aborted) goto aborted;
 		#ifdef SUPPORT_VERBOSITY
         if (verbosity_level >= 20) {
             // Go to Y0, wait, then go to Y-4.
             current_position[Y_AXIS] = 0.f;
             go_to_current(homing_feedrate[X_AXIS] / 60.f);
+        if (planner_aborted) goto aborted;
             SERIAL_ECHOLNPGM("At Y0");
             delay_keep_alive(5000);
             current_position[Y_AXIS] = Y_MIN_POS;
             go_to_current(homing_feedrate[X_AXIS] / 60.f);
+        if (planner_aborted) goto aborted;
 			SERIAL_ECHOLNPGM("At Y_MIN_POS");
             delay_keep_alive(5000);
         }
@@ -2571,12 +2593,14 @@ BedSkewOffsetDetectionResultType improve_bed_offset_and_skew(int8_t method, int8
 			#endif // SUPPORT_VERBOSITY
 		}
         go_to_current(homing_feedrate[X_AXIS]/60);
+        if (planner_aborted) goto aborted;
         // Find its Z position by running the normal vertical search.
 		#ifdef SUPPORT_VERBOSITY
 		if (verbosity_level >= 10)
             delay_keep_alive(3000);
 		#endif // SUPPORT_VERBOSITY
 		find_bed_induction_sensor_point_z();
+        if (planner_aborted) goto aborted;
 		#ifdef SUPPORT_VERBOSITY
 		if (verbosity_level >= 10)
             delay_keep_alive(3000);
@@ -2604,10 +2628,11 @@ BedSkewOffsetDetectionResultType improve_bed_offset_and_skew(int8_t method, int8
                 // by a cross center method.
                 // Use a zig-zag search for the first row of the points.
                 found = improve_bed_induction_sensor_point3(verbosity_level);
+                if (planner_aborted) goto aborted;
             } else {
                 switch (method) {
-                    case 0: found = improve_bed_induction_sensor_point(); break;
-                    case 1: found = improve_bed_induction_sensor_point2(mesh_point < 2, verbosity_level); break;
+                    case 0: found = improve_bed_induction_sensor_point(); if (planner_aborted) goto aborted; break;
+                    case 1: found = improve_bed_induction_sensor_point2(mesh_point < 2, verbosity_level); if (planner_aborted) goto aborted; break;
                     default: break;
                 }
             }
@@ -2630,6 +2655,7 @@ BedSkewOffsetDetectionResultType improve_bed_offset_and_skew(int8_t method, int8
                 enable_endstops(false);
                 enable_z_endstop(false);
                 go_to_current(homing_feedrate[Z_AXIS]);
+        if (planner_aborted) goto aborted;
 				#ifdef SUPPORT_VERBOSITY
                 if (verbosity_level >= 5) {
                     SERIAL_ECHOPGM("Improving bed point ");
@@ -2671,6 +2697,7 @@ BedSkewOffsetDetectionResultType improve_bed_offset_and_skew(int8_t method, int8
             current_position[Y_AXIS] = pts[mesh_point*2+1];
             if (verbosity_level >= 10) {
                 go_to_current(homing_feedrate[X_AXIS]/60);
+        if (planner_aborted) goto aborted;
                 delay_keep_alive(3000);
             }
             SERIAL_ECHOPGM("Final measured bed point ");
@@ -2739,6 +2766,7 @@ BedSkewOffsetDetectionResultType improve_bed_offset_and_skew(int8_t method, int8
             current_position[Y_AXIS] = pgm_read_float(bed_ref_points_4+mesh_point*2+1);
             if (verbosity_level >= 10) {
                 go_to_current(homing_feedrate[X_AXIS]/60);
+        if (planner_aborted) goto aborted;
                 delay_keep_alive(3000);
             }
             {
@@ -2765,12 +2793,18 @@ BedSkewOffsetDetectionResultType improve_bed_offset_and_skew(int8_t method, int8
     refresh_cmd_timeout();
     return result;
 
+aborted:
+    enable_endstops(endstops_enabled);
+    enable_z_endstop(endstop_z_enabled);
+    return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
+
 canceled:
     // Don't let the manage_inactivity() function remove power from the motors.
     refresh_cmd_timeout();
     // Print head up.
     current_position[Z_AXIS] = MESH_HOME_Z_SEARCH;
     go_to_current(homing_feedrate[Z_AXIS]/60);
+        if (planner_aborted) goto aborted;
     // Store the identity matrix to EEPROM.
     reset_bed_offset_and_skew();
     enable_endstops(endstops_enabled);
@@ -2846,6 +2880,7 @@ bool sample_mesh_and_store_reference()
         enable_endstops(true);
         current_position[Z_AXIS] = MESH_HOME_Z_SEARCH;
         go_to_current(homing_feedrate[Z_AXIS]/60);
+        if (planner_aborted) goto end;
 #ifdef TMC2130
         check_Z_crash();
 #endif
@@ -2856,9 +2891,11 @@ bool sample_mesh_and_store_reference()
         current_position[Y_AXIS] = BED_Y0;
         world2machine_clamp(current_position[X_AXIS], current_position[Y_AXIS]);
         go_to_current(homing_feedrate[X_AXIS]/60);
+        if (planner_aborted) goto end;
         set_destination_to_current();
-        homeaxis(Z_AXIS);
-		if (!find_bed_induction_sensor_point_z()) //Z crash or deviation > 50um
+        if (!homeaxis(Z_AXIS) || planner_aborted) goto end;
+		if (planner_aborted) goto end;
+        if (!find_bed_induction_sensor_point_z()) //Z crash or deviation > 50um
 		{
 			kill(_T(MSG_BED_LEVELING_FAILED_POINT_LOW));
 		}
@@ -2871,6 +2908,7 @@ bool sample_mesh_and_store_reference()
         // Print the decrasing ID of the measurement point.
         current_position[Z_AXIS] = MESH_HOME_Z_SEARCH;
         go_to_current(homing_feedrate[Z_AXIS]/60);
+        if (planner_aborted) goto end;
 		uint8_t ix = mesh_point % MESH_MEAS_NUM_X_POINTS;
 		uint8_t iy = mesh_point / MESH_MEAS_NUM_X_POINTS;
 		if (iy & 1) ix = (MESH_MEAS_NUM_X_POINTS - 1) - ix; // Zig zag
@@ -2878,12 +2916,14 @@ bool sample_mesh_and_store_reference()
 		current_position[Y_AXIS] = BED_Y(iy * 3);
         world2machine_clamp(current_position[X_AXIS], current_position[Y_AXIS]);
         go_to_current(homing_feedrate[X_AXIS]/60);
+        if (planner_aborted) goto end;
 #ifdef MESH_BED_CALIBRATION_SHOW_LCD
         // display "point xx of yy"
 		lcd_set_cursor(0, 3);
         lcd_printf_P(PSTR("%d/9"),mesh_point+1);
 #endif /* MESH_BED_CALIBRATION_SHOW_LCD */
-		if (!find_bed_induction_sensor_point_z()) //Z crash or deviation > 50um
+		if (planner_aborted) goto end;
+        if (!find_bed_induction_sensor_point_z()) //Z crash or deviation > 50um
 		{
 			kill(_T(MSG_BED_LEVELING_FAILED_POINT_LOW));
 		}
@@ -2907,6 +2947,8 @@ bool sample_mesh_and_store_reference()
             goto end;
         }
     }
+
+    if (planner_aborted) goto end;
 
     // Store the correction values to EEPROM.
     // Offsets of the Z heiths of the calibration points from the first point.
@@ -2943,6 +2985,7 @@ bool sample_mesh_and_store_reference()
     mbl.reset();
 
     go_home_with_z_lift();
+    if (planner_aborted) goto end;
 
     result = true;
 end:
