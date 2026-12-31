@@ -334,16 +334,16 @@ bool xyzcal_spiral8(int16_t cx, int16_t cy, int16_t z0, int16_t dz, int16_t radi
 	if (pad) ad = *pad;
     //@size=274
 	DBG(_n("xyzcal_spiral8 cx=%d cy=%d z0=%d dz=%d radius=%d ad=%d\n"), cx, cy, z0, dz, radius, ad);
-	if (!ret && (ad < 720))
+	if (!planner_aborted && !ret && (ad < 720))
 		if ((ret = xyzcal_spiral2(cx, cy, z0 - 0*dz, dz, radius, 0, delay_us, check_pinda, &ad)) != 0)
 			ad += 0;
-	if (!ret && (ad < 1440))
+	if (!planner_aborted && !ret && (ad < 1440))
 		if ((ret = xyzcal_spiral2(cx, cy, z0 - 1*dz, dz, -radius, 0, delay_us, check_pinda, &ad)) != 0)
 			ad += 720;
-	if (!ret && (ad < 2160))
+	if (!planner_aborted && !ret && (ad < 2160))
 		if ((ret = xyzcal_spiral2(cx, cy, z0 - 2*dz, dz, radius, 180, delay_us, check_pinda, &ad)) != 0)
 			ad += 1440;
-	if (!ret && (ad < 2880))
+	if (!planner_aborted && !ret && (ad < 2880))
 		if ((ret = xyzcal_spiral2(cx, cy, z0 - 3*dz, dz, -radius, 180, delay_us, check_pinda, &ad)) != 0)
 			ad += 2160;
 	if (pad) *pad = ad;
@@ -725,7 +725,7 @@ bool xyzcal_searchZ(void) {
 	int16_t z = _Z;
 //	int16_t min_z = -6000;
 //	int16_t dz = 100;
-	while (z > -2300) { //-6mm + 0.25mm
+	while (!planner_aborted && z > -2300) { //-6mm + 0.25mm
 		uint16_t ad = 0;
 		if (xyzcal_spiral8(x0, y0, z, 100, 900, 320, 1, &ad)) { //dz=100 radius=900 delay=400
 			//@size=82
