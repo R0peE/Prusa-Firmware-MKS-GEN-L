@@ -3089,12 +3089,14 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 
 	// Let the user move the Z axes up to the end stoppers.
 #ifdef TMC2130
-	if (calibrate_z_auto())
-	{
+    bool z_alignment_ok = calibrate_z_auto();
 #else //TMC2130
-	if (lcd_calibrate_z_end_stop_manual(onlyZ))
-	{
+    bool z_alignment_ok = lcd_calibrate_z_end_stop_manual(onlyZ);
 #endif //TMC2130
+    if (planner_aborted)
+        return cleanup_aborted_m45(l_feedmultiply, original_endstops_state);
+    if (z_alignment_ok)
+    {
 		lcd_show_fullscreen_message_and_wait_P(_T(MSG_CONFIRM_NOZZLE_CLEAN));
 		if(onlyZ){
 			prompt_steel_sheet_on_bed(true);
@@ -3189,7 +3191,11 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 				if (result >= 0)
 				{
 					#ifdef HEATBED_V2
-					sample_z();
+                        if (!sample_z()) {
+                            if (planner_aborted)
+                                return cleanup_aborted_m45(l_feedmultiply, original_endstops_state);
+                            result = BED_SKEW_OFFSET_DETECTION_POINT_NOT_FOUND;
+                        }
 					#else //HEATBED_V2
 					point_too_far_mask = 0;
 					// Second half: The fine adjustment.
