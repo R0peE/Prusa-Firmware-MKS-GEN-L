@@ -719,12 +719,17 @@ void soft_pwm_init()
   }
 
   #if defined(HEATER_0_PIN) && (HEATER_0_PIN > -1)
+    // Preload a safe inactive level before enabling the output driver. This
+    // avoids briefly exposing a stale PORT latch left by a bootloader.
+    WRITE(HEATER_0_PIN, LOW);
     SET_OUTPUT(HEATER_0_PIN);
   #endif
   #if defined(HEATER_BED_PIN) && (HEATER_BED_PIN > -1)
+    WRITE(HEATER_BED_PIN, LOW);
     SET_OUTPUT(HEATER_BED_PIN);
   #endif
   #if defined(FAN_PIN) && (FAN_PIN > -1)
+    WRITE(FAN_PIN, LOW);
     SET_OUTPUT(FAN_PIN);
     #ifdef FAST_PWM_FAN
     setPwmFrequency(FAN_PIN, 1); // No prescaling. Pwm frequency = F_CPU/256/8
