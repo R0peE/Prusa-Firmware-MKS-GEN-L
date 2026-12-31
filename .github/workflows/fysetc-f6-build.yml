@@ -40,3 +40,10 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE=../cmake/AvrGcc.cmake \
             -DFW_VARIANTS=MK25S-FYSETC-F6
           ninja MK25S-FYSETC-F6_ENGLISH
+
+      - name: Upload firmware HEX
+        uses: actions/upload-artifact@v4
+        with:
+          name: MK25S-FYSETC-F6-ENGLISH
+          path: build/*.hex
+          if-no-files-found: error
