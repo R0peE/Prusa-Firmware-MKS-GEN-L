@@ -88,3 +88,13 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 - Driver connection: STEP/DIR/ENABLE only; no UART wiring or firmware driver communication.
 
 **Still unresolved:** "existing jumpers" does not identify their electrical state at each socket. Confirm the F6 V1.4 jumper diagram/schematic before deriving MS1/MS2 states. Do not infer the effective microstep setting from the presence of jumpers alone.
+
+
+## Working microstep target (user decision)
+
+- Use **1/16 external STEP input microsteps** as the provisional target for all four BTT TMC2209 V1.3 carriers.
+- For the BTT TMC2209 V1.3 standalone table above, this corresponds to MS2=VIO and MS1=VIO.
+- Treat this as the firmware/configuration target, not as confirmation that the F6 V1.4 sockets currently present those logic levels. The existing socket jumper arrangement still needs schematic/continuity confirmation.
+- Configure the firmware's steps/mm and any driver-specific step pulse assumptions consistently for 1/16 input microsteps. Do not confuse the carrier's internal interpolation with the external STEP input resolution.
+- Keep the generic STEP/DIR/ENABLE implementation; do not add UART or runtime microstep switching.
+- Revisit this decision only if the physical socket routing or a later driver choice requires a different external STEP resolution.
