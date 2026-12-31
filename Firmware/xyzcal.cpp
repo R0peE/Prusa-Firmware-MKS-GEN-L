@@ -478,7 +478,7 @@ void accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t m
 /// updates global positions
 void accelerate(uint8_t axes, uint8_t dir, int16_t acc, uint16_t &delay_us, uint16_t min_delay_us, uint16_t steps){
 	set_axes_dir(axes, dir);
-	while (steps--){
+	while (steps-- && !planner_aborted){
 		accelerate_1_step(axes, acc, delay_us, min_delay_us);
 		update_position_1_step(axes, dir);
 	}
@@ -490,7 +490,7 @@ void accelerate(uint8_t axes, uint8_t dir, int16_t acc, uint16_t &delay_us, uint
 /// \returns true if step was done
 /// does not update global positions
 bool go_and_stop_1_step(uint8_t axes, int16_t dec, uint16_t &delay_us, uint16_t &steps){
-	if (steps <= 0 || dec <= 0)
+	if (planner_aborted || steps <= 0 || dec <= 0)
 		return false;
 
 	/// deceleration distance in steps, s = 1/2 v^2 / a
@@ -511,7 +511,7 @@ bool go_and_stop_1_step(uint8_t axes, int16_t dec, uint16_t &delay_us, uint16_t 
 /// updates global positions
 void go_and_stop(uint8_t axes, uint8_t dir, int16_t dec, uint16_t &delay_us, uint16_t steps){
 	set_axes_dir(axes, dir);
-	while (go_and_stop_1_step(axes, dec, delay_us, steps)){
+	while (!planner_aborted && go_and_stop_1_step(axes, dec, delay_us, steps)){
 		update_position_1_step(axes, dir);
 	}
 }
@@ -523,19 +523,20 @@ void stop_smoothly(uint8_t axes, uint8_t dir, int16_t dec, uint16_t &delay_us){
 	if (dec <= 0)
 		return;
 	set_axes_dir(axes, dir);
-	while (delay_us < MAX_DELAY){
+	while (!planner_aborted && delay_us < MAX_DELAY){
 		accelerate_1_step(axes, -dec, delay_us, delay_us);
 		update_position_1_step(axes, dir);
 	}
 }
 
 void go_start_stop(uint8_t axes, uint8_t dir, int16_t acc, uint16_t min_delay_us, uint16_t steps){
-	if (steps == 0)
+	if (planner_aborted || steps == 0)
 		return;
 	uint16_t current_delay_us = MAX_DELAY;
 	const uint16_t half = steps / 2;
 	accelerate(axes, dir, acc, current_delay_us, min_delay_us, half);
-	go_and_stop(axes, dir, -acc, current_delay_us, steps - half);
+    if (!planner_aborted)
+	    go_and_stop(axes, dir, -acc, current_delay_us, steps - half);
 }
 
 /// moves X, Y, Z one after each other
@@ -546,10 +547,12 @@ void go_manhattan(int16_t x, int16_t y, int16_t z, int16_t acc, uint16_t min_del
 	// DBG(_n("x %d -> %d, "), x, _X);
 	length = x - _X;
 	go_start_stop(X_AXIS_MASK, length < 0 ? X_MINUS_MASK : X_PLUS_MASK, acc, min_delay_us, ABS(length));
+    if (planner_aborted) return;
 
 	// DBG(_n("y %d -> %d, "), y, _Y);
 	length = y - _Y;
 	go_start_stop(Y_AXIS_MASK, length < 0 ? Y_MINUS_MASK : Y_PLUS_MASK, acc, min_delay_us, ABS(length));
+    if (planner_aborted) return;
 
 	// DBG(_n("z %d -> %d\n"), z, _Z);
 	length = z - _Z;
@@ -568,17 +571,19 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 
 	DBG(_n("Scan countdown: "));
 
-	for (uint8_t r = 0; r < 32; r++){ ///< Y axis
-		for (uint8_t d = 0; d < 2; ++d){
+	for (uint8_t r = 0; r < 32 && !planner_aborted; r++){ ///< Y axis
+		for (uint8_t d = 0; d < 2 && !planner_aborted; ++d){
 			go_manhattan((d & 1) ? (cx + 992) : (cx - 992), cy - 992 + r * 64, _Z, Z_ACCEL, Z_MIN_DELAY);
+            if (planner_aborted) break;
 			xyzcal_lineXYZ_to((d & 1) ? (cx + 992) : (cx - 992), cy - 992 + r * 64, _Z, delay_us, 0);
+            if (planner_aborted) break;
 			sm4_set_dir(X_AXIS, d);
             //@size=242
 			DBG(_n("%d\n"), 64 - (r * 2 + d)); ///< to keep host connection alive
 			lcd_set_cursor(4,3);
 			lcd_printf_P(PSTR("Countdown: %d "),64 - (r * 2 + d)); ////MSG_COUNTDOWN c=12
 
-			for (uint8_t c = 0; c < 32; c++){ ///< X axis
+			for (uint8_t c = 0; c < 32 && !planner_aborted; c++){ ///< X axis
 				/// move to the next point and move Z up diagonally (if needed)
 				current_delay_us = MAX_DELAY;
 				const int16_t end_x = ((d & 1) ? 1 : -1) * (64 * (16 - c) - 32) + cx;
@@ -599,7 +604,7 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 				sm4_set_dir(Z_AXIS, Z_PLUS);
 				/// speed up from stop, go half the way
 				current_delay_us = MAX_DELAY;
-				for (start_z = _Z; _Z < (max_z + start_z) / 2; ++_Z_){
+				for (start_z = _Z; !planner_aborted && _Z < (max_z + start_z) / 2; ++_Z_){
 					if (!_PINDA){
 						break;
 					}
@@ -608,7 +613,7 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 
 				if (_PINDA){
 					steps_to_go = MAX(0, max_z - _Z);
-					while (_PINDA && _Z < max_z){
+					while (!planner_aborted && _PINDA && _Z < max_z){
 						go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go);
 						++_Z_;
 					}
@@ -619,7 +624,7 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 				sm4_set_dir(Z_AXIS, Z_MINUS);
 				/// speed up
 				current_delay_us = MAX_DELAY;
-				for (start_z = _Z; _Z > (min_z + start_z) / 2; --_Z_){
+				for (start_z = _Z; !planner_aborted && _Z > (min_z + start_z) / 2; --_Z_){
 					if (_PINDA){
 						z_trig = _Z;
 						break;
@@ -629,14 +634,14 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 				/// slow down
 				if (!_PINDA){
 					steps_to_go = MAX(0, _Z - min_z);
-					while (!_PINDA && _Z > min_z){
+					while (!planner_aborted && !_PINDA && _Z > min_z){
 						go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go);
 						--_Z_;
 					}
 					z_trig = _Z;
 				}
 				/// slow down to stop but not lower than min_z
-				while (_Z > min_z && current_delay_us < MAX_DELAY){
+				while (!planner_aborted && _Z > min_z && current_delay_us < MAX_DELAY){
 					accelerate_1_step(Z_AXIS_MASK, -Z_ACCEL, current_delay_us, Z_MIN_DELAY);
 					--_Z_;
 				}
@@ -965,6 +970,7 @@ BedSkewOffsetDetectionResultType xyzcal_scan_and_process(){
 	}
 
 	xyzcal_scan_pixels_32x32_Zhop(x, y, z, 2400, 200, matrix32);
+    if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 	print_image(matrix32);
 	if (!check_scan(matrix32))
 		return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
@@ -998,6 +1004,7 @@ BedSkewOffsetDetectionResultType xyzcal_scan_and_process(){
 		x = round_to_i16(xf);
 		y = round_to_i16(yf);
 		xyzcal_lineXYZ_to(x, y, z, 200, 0);
+        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 		ret = BED_SKEW_OFFSET_DETECTION_POINT_FOUND;
 	}
 
