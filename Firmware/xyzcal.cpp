@@ -440,6 +440,7 @@ static void __attribute__((noinline)) set_axes_dir(const uint8_t axis, const uin
 /// Accelerate up to max.speed (defined by @min_delay_us)
 /// does not update global positions
 void accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t min_delay_us){
+    if (planner_aborted) return;
 	sm4_do_step(axes);
 
 	/// keep max speed (avoid extra computation)
