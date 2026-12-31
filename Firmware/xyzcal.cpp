@@ -616,7 +616,7 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 				if (_PINDA){
 					steps_to_go = MAX(0, max_z - _Z);
 					while (!planner_aborted && _PINDA && _Z < max_z){
-						go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go);
+						if (!go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go)) break;
 						++_Z_;
 					}
 				}
@@ -631,13 +631,13 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 						z_trig = _Z;
 						break;
 					}
-					accelerate_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, Z_MIN_DELAY);
+					if (!accelerate_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, Z_MIN_DELAY)) break;
 				}
 				/// slow down
 				if (!_PINDA){
 					steps_to_go = MAX(0, _Z - min_z);
 					while (!planner_aborted && !_PINDA && _Z > min_z){
-						go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go);
+						if (!go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go)) break;
 						--_Z_;
 					}
 					z_trig = _Z;
