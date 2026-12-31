@@ -9,7 +9,6 @@
 #include "stepper.h"
 #include "temperature.h"
 #include "sm4.h"
-#include "planner.h"
 
 #define XYZCAL_PINDA_HYST_MIN 20  //50um
 #define XYZCAL_PINDA_HYST_MAX 100 //250um
@@ -137,14 +136,13 @@ pos_mm_t pos_2_mm(float pos){
 	return pos * 0.01f;
 }
 
-bool xyzcal_measure_enter(void)
+void xyzcal_measure_enter(void)
 {
 	DBG(_n("xyzcal_measure_enter\n"));
 	lcd_puts_at_P(4,3,PSTR("Measure center  ")); ////MSG_MEASURE_CENTER c=16
 	// disable heaters and stop motion before we initialize sm4
 	disable_heater();
 	st_synchronize();
-    if (planner_aborted) return false;
 
 	// disable incompatible interrupts
 	DISABLE_STEPPER_DRIVER_INTERRUPT();
@@ -156,7 +154,6 @@ bool xyzcal_measure_enter(void)
 	sm4_stop_cb = 0;
 	sm4_update_pos_cb = xyzcal_update_pos;
 	sm4_calc_delay_cb = xyzcal_calc_delay;
-    return true;
 }
 
 void xyzcal_measure_leave(void)
@@ -255,7 +252,6 @@ uint16_t xyzcal_calc_delay(uint16_t, uint16_t)
 bool xyzcal_lineXYZ_to(int16_t x, int16_t y, int16_t z, uint16_t delay_us, int8_t check_pinda)
 {
 //	DBG(_n("xyzcal_lineXYZ_to x=%d y=%d z=%d  check=%d\n"), x, y, z, check_pinda);
-	if (planner_aborted) return false;
 	x -= (int16_t)count_position[0];
 	y -= (int16_t)count_position[1];
 	z -= (int16_t)count_position[2];
@@ -266,7 +262,7 @@ bool xyzcal_lineXYZ_to(int16_t x, int16_t y, int16_t z, uint16_t delay_us, int8_
 	//	uint32_t u = _micros();
 	bool ret = sm4_line_xyz_ui(abs(x), abs(y), abs(z)) ? true : false;
 	//	u = _micros() - u;
-	return planner_aborted ? false : ret;
+	return ret;
 }
 
 /// Moves printer to absolute position [x,y,z] defined in millimeters
@@ -296,7 +292,6 @@ bool xyzcal_spiral2(int16_t cx, int16_t cy, int16_t z0, int16_t dz, int16_t radi
 
 	for (; ad < 720; ad++)
 	{
-        if (planner_aborted) break;
 		if (radius > 0)
 		{
 			dad = dad_max - (ad / k);
@@ -334,16 +329,16 @@ bool xyzcal_spiral8(int16_t cx, int16_t cy, int16_t z0, int16_t dz, int16_t radi
 	if (pad) ad = *pad;
     //@size=274
 	DBG(_n("xyzcal_spiral8 cx=%d cy=%d z0=%d dz=%d radius=%d ad=%d\n"), cx, cy, z0, dz, radius, ad);
-	if (!planner_aborted && !ret && (ad < 720))
+	if (!ret && (ad < 720))
 		if ((ret = xyzcal_spiral2(cx, cy, z0 - 0*dz, dz, radius, 0, delay_us, check_pinda, &ad)) != 0)
 			ad += 0;
-	if (!planner_aborted && !ret && (ad < 1440))
+	if (!ret && (ad < 1440))
 		if ((ret = xyzcal_spiral2(cx, cy, z0 - 1*dz, dz, -radius, 0, delay_us, check_pinda, &ad)) != 0)
 			ad += 720;
-	if (!planner_aborted && !ret && (ad < 2160))
+	if (!ret && (ad < 2160))
 		if ((ret = xyzcal_spiral2(cx, cy, z0 - 2*dz, dz, radius, 180, delay_us, check_pinda, &ad)) != 0)
 			ad += 1440;
-	if (!planner_aborted && !ret && (ad < 2880))
+	if (!ret && (ad < 2880))
 		if ((ret = xyzcal_spiral2(cx, cy, z0 - 3*dz, dz, -radius, 180, delay_us, check_pinda, &ad)) != 0)
 			ad += 2160;
 	if (pad) *pad = ad;
@@ -439,14 +434,13 @@ static void __attribute__((noinline)) set_axes_dir(const uint8_t axis, const uin
 
 /// Accelerate up to max.speed (defined by @min_delay_us)
 /// does not update global positions
-bool accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t min_delay_us){
-    if (planner_aborted) return false;
+void accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t min_delay_us){
 	sm4_do_step(axes);
 
 	/// keep max speed (avoid extra computation)
 	if (acc > 0 && delay_us == min_delay_us){
 		delayMicroseconds(delay_us);
-		return true;
+		return;
 	}
 
 	// v1 = v0 + a * t
@@ -473,15 +467,14 @@ bool accelerate_1_step(uint8_t axes, int16_t acc, uint16_t &delay_us, uint16_t m
 
 	delayMicroseconds(t1);
 	delay_us = t1;
-    return true;
 }
 
 /// Goes defined number of steps while accelerating
 /// updates global positions
 void accelerate(uint8_t axes, uint8_t dir, int16_t acc, uint16_t &delay_us, uint16_t min_delay_us, uint16_t steps){
 	set_axes_dir(axes, dir);
-	while (steps-- && !planner_aborted){
-		if (!accelerate_1_step(axes, acc, delay_us, min_delay_us)) break;
+	while (steps--){
+		accelerate_1_step(axes, acc, delay_us, min_delay_us);
 		update_position_1_step(axes, dir);
 	}
 }
@@ -492,7 +485,7 @@ void accelerate(uint8_t axes, uint8_t dir, int16_t acc, uint16_t &delay_us, uint
 /// \returns true if step was done
 /// does not update global positions
 bool go_and_stop_1_step(uint8_t axes, int16_t dec, uint16_t &delay_us, uint16_t &steps){
-	if (planner_aborted || steps <= 0 || dec <= 0)
+	if (steps <= 0 || dec <= 0)
 		return false;
 
 	/// deceleration distance in steps, s = 1/2 v^2 / a
@@ -503,7 +496,7 @@ bool go_and_stop_1_step(uint8_t axes, int16_t dec, uint16_t &delay_us, uint16_t 
 		delayMicroseconds(delay_us);
 	} else {
 		/// decelerate
-		if (!accelerate_1_step(axes, -dec, delay_us, delay_us)) return false;
+		accelerate_1_step(axes, -dec, delay_us, delay_us);
 	}
 	--steps;
 	return true;
@@ -513,7 +506,7 @@ bool go_and_stop_1_step(uint8_t axes, int16_t dec, uint16_t &delay_us, uint16_t 
 /// updates global positions
 void go_and_stop(uint8_t axes, uint8_t dir, int16_t dec, uint16_t &delay_us, uint16_t steps){
 	set_axes_dir(axes, dir);
-	while (!planner_aborted && go_and_stop_1_step(axes, dec, delay_us, steps)){
+	while (go_and_stop_1_step(axes, dec, delay_us, steps)){
 		update_position_1_step(axes, dir);
 	}
 }
@@ -525,20 +518,19 @@ void stop_smoothly(uint8_t axes, uint8_t dir, int16_t dec, uint16_t &delay_us){
 	if (dec <= 0)
 		return;
 	set_axes_dir(axes, dir);
-	while (!planner_aborted && delay_us < MAX_DELAY){
-		if (!accelerate_1_step(axes, -dec, delay_us, delay_us)) break;
+	while (delay_us < MAX_DELAY){
+		accelerate_1_step(axes, -dec, delay_us, delay_us);
 		update_position_1_step(axes, dir);
 	}
 }
 
 void go_start_stop(uint8_t axes, uint8_t dir, int16_t acc, uint16_t min_delay_us, uint16_t steps){
-	if (planner_aborted || steps == 0)
+	if (steps == 0)
 		return;
 	uint16_t current_delay_us = MAX_DELAY;
 	const uint16_t half = steps / 2;
 	accelerate(axes, dir, acc, current_delay_us, min_delay_us, half);
-    if (!planner_aborted)
-	    go_and_stop(axes, dir, -acc, current_delay_us, steps - half);
+	go_and_stop(axes, dir, -acc, current_delay_us, steps - half);
 }
 
 /// moves X, Y, Z one after each other
@@ -549,12 +541,10 @@ void go_manhattan(int16_t x, int16_t y, int16_t z, int16_t acc, uint16_t min_del
 	// DBG(_n("x %d -> %d, "), x, _X);
 	length = x - _X;
 	go_start_stop(X_AXIS_MASK, length < 0 ? X_MINUS_MASK : X_PLUS_MASK, acc, min_delay_us, ABS(length));
-    if (planner_aborted) return;
 
 	// DBG(_n("y %d -> %d, "), y, _Y);
 	length = y - _Y;
 	go_start_stop(Y_AXIS_MASK, length < 0 ? Y_MINUS_MASK : Y_PLUS_MASK, acc, min_delay_us, ABS(length));
-    if (planner_aborted) return;
 
 	// DBG(_n("z %d -> %d\n"), z, _Z);
 	length = z - _Z;
@@ -573,19 +563,17 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 
 	DBG(_n("Scan countdown: "));
 
-	for (uint8_t r = 0; r < 32 && !planner_aborted; r++){ ///< Y axis
-		for (uint8_t d = 0; d < 2 && !planner_aborted; ++d){
+	for (uint8_t r = 0; r < 32; r++){ ///< Y axis
+		for (uint8_t d = 0; d < 2; ++d){
 			go_manhattan((d & 1) ? (cx + 992) : (cx - 992), cy - 992 + r * 64, _Z, Z_ACCEL, Z_MIN_DELAY);
-            if (planner_aborted) break;
 			xyzcal_lineXYZ_to((d & 1) ? (cx + 992) : (cx - 992), cy - 992 + r * 64, _Z, delay_us, 0);
-            if (planner_aborted) break;
 			sm4_set_dir(X_AXIS, d);
             //@size=242
 			DBG(_n("%d\n"), 64 - (r * 2 + d)); ///< to keep host connection alive
 			lcd_set_cursor(4,3);
 			lcd_printf_P(PSTR("Countdown: %d "),64 - (r * 2 + d)); ////MSG_COUNTDOWN c=12
 
-			for (uint8_t c = 0; c < 32 && !planner_aborted; c++){ ///< X axis
+			for (uint8_t c = 0; c < 32; c++){ ///< X axis
 				/// move to the next point and move Z up diagonally (if needed)
 				current_delay_us = MAX_DELAY;
 				const int16_t end_x = ((d & 1) ? 1 : -1) * (64 * (16 - c) - 32) + cx;
@@ -606,17 +594,17 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 				sm4_set_dir(Z_AXIS, Z_PLUS);
 				/// speed up from stop, go half the way
 				current_delay_us = MAX_DELAY;
-				for (start_z = _Z; !planner_aborted && _Z < (max_z + start_z) / 2; ++_Z_){
+				for (start_z = _Z; _Z < (max_z + start_z) / 2; ++_Z_){
 					if (!_PINDA){
 						break;
 					}
-					if (!accelerate_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, Z_MIN_DELAY)) break;
+					accelerate_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, Z_MIN_DELAY);
 				}
 
 				if (_PINDA){
 					steps_to_go = MAX(0, max_z - _Z);
-					while (!planner_aborted && _PINDA && _Z < max_z){
-						if (!go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go)) break;
+					while (_PINDA && _Z < max_z){
+						go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go);
 						++_Z_;
 					}
 				}
@@ -626,25 +614,25 @@ void __attribute__((noinline)) xyzcal_scan_pixels_32x32_Zhop(int16_t cx, int16_t
 				sm4_set_dir(Z_AXIS, Z_MINUS);
 				/// speed up
 				current_delay_us = MAX_DELAY;
-				for (start_z = _Z; !planner_aborted && _Z > (min_z + start_z) / 2; --_Z_){
+				for (start_z = _Z; _Z > (min_z + start_z) / 2; --_Z_){
 					if (_PINDA){
 						z_trig = _Z;
 						break;
 					}
-					if (!accelerate_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, Z_MIN_DELAY)) break;
+					accelerate_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, Z_MIN_DELAY);
 				}
 				/// slow down
 				if (!_PINDA){
 					steps_to_go = MAX(0, _Z - min_z);
-					while (!planner_aborted && !_PINDA && _Z > min_z){
-						if (!go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go)) break;
+					while (!_PINDA && _Z > min_z){
+						go_and_stop_1_step(Z_AXIS_MASK, Z_ACCEL, current_delay_us, steps_to_go);
 						--_Z_;
 					}
 					z_trig = _Z;
 				}
 				/// slow down to stop but not lower than min_z
-				while (!planner_aborted && _Z > min_z && current_delay_us < MAX_DELAY){
-					if (!accelerate_1_step(Z_AXIS_MASK, -Z_ACCEL, current_delay_us, Z_MIN_DELAY)) break;
+				while (_Z > min_z && current_delay_us < MAX_DELAY){
+					accelerate_1_step(Z_AXIS_MASK, -Z_ACCEL, current_delay_us, Z_MIN_DELAY);
 					--_Z_;
 				}
 
@@ -725,7 +713,7 @@ bool xyzcal_searchZ(void) {
 	int16_t z = _Z;
 //	int16_t min_z = -6000;
 //	int16_t dz = 100;
-	while (!planner_aborted && z > -2300) { //-6mm + 0.25mm
+	while (z > -2300) { //-6mm + 0.25mm
 		uint16_t ad = 0;
 		if (xyzcal_spiral8(x0, y0, z, 100, 900, 320, 1, &ad)) { //dz=100 radius=900 delay=400
 			//@size=82
@@ -972,7 +960,6 @@ BedSkewOffsetDetectionResultType xyzcal_scan_and_process(){
 	}
 
 	xyzcal_scan_pixels_32x32_Zhop(x, y, z, 2400, 200, matrix32);
-    if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 	print_image(matrix32);
 	if (!check_scan(matrix32))
 		return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
@@ -1006,7 +993,6 @@ BedSkewOffsetDetectionResultType xyzcal_scan_and_process(){
 		x = round_to_i16(xf);
 		y = round_to_i16(yf);
 		xyzcal_lineXYZ_to(x, y, z, 200, 0);
-        if (planner_aborted) return BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 		ret = BED_SKEW_OFFSET_DETECTION_POINT_FOUND;
 	}
 
@@ -1018,14 +1004,11 @@ BedSkewOffsetDetectionResultType xyzcal_scan_and_process(){
 
 BedSkewOffsetDetectionResultType xyzcal_find_bed_induction_sensor_point_xy(void) {
     // DBG(_n("xyzcal_find_bed_induction_sensor_point_xy x=%ld y=%ld z=%ld\n"), count_position[X_AXIS], count_position[Y_AXIS], count_position[Z_AXIS]);
-	BedSkewOffsetDetectionResultType ret = BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
-    if (planner_aborted || !xyzcal_measure_enter()) return ret;
-    // The search can be interrupted after it starts. Never begin the image scan
-    // merely because the spiral helper returned a stale success value.
-	if (!planner_aborted && xyzcal_searchZ() && !planner_aborted)
+	BedSkewOffsetDetectionResultType ret = BED_SKEW_OFFSET_DETECTION_POINT_NOT_FOUND;
+	xyzcal_measure_enter();
+	if (xyzcal_searchZ())
 		ret = xyzcal_scan_and_process();
 	xyzcal_measure_leave();
-    if (planner_aborted) ret = BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 	return ret;
 }
 
