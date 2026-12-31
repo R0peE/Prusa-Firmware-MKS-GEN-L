@@ -458,7 +458,6 @@
 #else
 #define TEMP_SENSOR_BED 1
 #endif
-#define TEMP_SENSOR_PINDA 1
 
 #define STACK_GUARD_TEST_VALUE 0xA2A2
 #define STACK_GUARD_MARGIN     32
