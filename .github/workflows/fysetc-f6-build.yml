@@ -46,6 +46,19 @@ jobs:
           cd build
           ninja MK25S-FYSETC-F6-All-Languages
 
+      # OLD_BED_HEATER and timer0_init() are shared with the existing MKS GEN L target.
+      # Build it as a regression check so the F6-specific Timer0 routing change cannot
+      # silently break the board this repository originally supports.
+      - name: Build existing MKS GEN L MK2.5S regression target
+        run: |
+          mkdir build-mks-gen-l
+          cd build-mks-gen-l
+          cmake .. -G Ninja \\
+            -DCMAKE_BUILD_TYPE=Release \\
+            -DCMAKE_TOOLCHAIN_FILE=../cmake/AvrGcc.cmake \\
+            -DFW_VARIANTS=MK25S-MKS-GEN-L
+          ninja MK25S-MKS-GEN-L_ENGLISH
+
       - name: Upload firmware HEX
         uses: actions/upload-artifact@v4
         with:
