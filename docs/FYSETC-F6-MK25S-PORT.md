@@ -561,3 +561,19 @@ These checks have not been performed on the physical F6 printer. CI compilation 
 - If the initial Z safety lift is interrupted before G28 changes coordinate transforms or endstop-move settings, G28 invalidates all XYZ positions and clears `homing_flag` without attempting the later homing sequence.
 - After any interrupted G28, resolve the cause, inspect endstop/probe state, and perform a fresh supervised homing sequence before relying on coordinates. Mesh leveling is left inactive and must be re-established through the normal calibration/mesh procedure.
 - This change covers the F6 standalone/non-TMC homing path. The separate `home_xy()` helper used by the M45 XYZ-calibration flow is still a distinct interruption path and remains under review.
+
+
+## M45 calibration interruption handling
+
+Source-reviewed and build-checked on the FYSETC F6 feature branch. This is firmware-path coverage; it does not replace supervised hardware validation.
+
+- `home_xy()` now returns success/failure and stops immediately if either X or Y `homeaxis()` reports an interrupted move. Both M45 homing phases check the result rather than continuing with stale coordinates.
+- M45 saves the original endstop-enable state and feed multiplier before changing the coordinate transform. It checks the planner-abort flag after transform reversion, the initial Z lift, XY homing, synchronized positioning, bed-offset/skew measurement, fine adjustment, reference sampling and final clearance moves.
+- The shared interrupted-motion cleanup restores the feed multiplier and endstop state, disables mesh leveling conservatively, reads physical XYZ stepper positions, reloads the stored world-to-machine transform, resynchronizes the planner, invalidates all XYZ known-position flags and clears stale endstop-hit state. M45 additionally restores LCD updates and balances its backlight / driver-power wrappers.
+- The bed-calibration movement helpers refuse to enqueue further planner moves once an abort is pending. The Z induction search takes its normal local error path on abort so it restores its endstop and bed-PWM state.
+- The primary bed offset/skew scan and fine-adjustment scan return a scan-failed result on abort. The fine-adjustment abort path restores endstop state without writing the identity matrix over the previously stored calibration.
+- Z-reference mesh sampling stops before writing the EEPROM reference table if any measurement move or Z homing is interrupted. Previously completed, fully measured calibration data is not treated as partial merely because the subsequent safe-clearance move is interrupted.
+- The NEW_XYZCAL direct-step engine now polls the volatile planner-abort flag during its per-step loop. The measurement-entry routine also refuses to disable the normal stepper interrupt if the initial synchronization was aborted; after a direct-step abort, the leave routine resynchronizes the planner from the actual step counters.
+- A manual-dialog cancel/timeout is distinct from a planner abort. It follows the ordinary M45 exit path, restoring LCD updates, feed multiplier and endstop state; it does not mark calibration successful.
+
+After an interrupted M45, XYZ position is deliberately untrusted. Perform a fresh, supervised homing sequence before any coordinate-dependent motion or printing. Do not treat a successful compile as proof of endstop polarity, motor direction, SuperPINDA response or mechanical alignment.
