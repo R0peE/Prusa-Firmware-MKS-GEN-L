@@ -3183,6 +3183,8 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 				current_position[Z_AXIS] = MESH_HOME_Z_SEARCH;
 				plan_buffer_line_curposXYZE(homing_feedrate[Z_AXIS] / 40);
 				st_synchronize();
+                if (planner_aborted)
+                    return cleanup_aborted_m45(l_feedmultiply, original_endstops_state);
 //#ifndef NEW_XYZCAL
 				if (result >= 0)
 				{
@@ -3196,15 +3198,8 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 					world2machine_reset();
 					// Home in the XY plane.
 					int fine_feedmultiply = setup_for_endstop_move();
-					if (planner_aborted || !home_xy()) {
-						cleanup_aborted_motion(fine_feedmultiply, original_endstops_state);
-						lcd_update_enable(true);
-#ifdef TMC2130
-						FORCE_HIGH_POWER_END;
-#endif // TMC2130
-						FORCE_BL_ON_END;
-						return false;
-					}
+					if (planner_aborted || !home_xy())
+                        return cleanup_aborted_m45(fine_feedmultiply, original_endstops_state);
 					result = improve_bed_offset_and_skew(1, verbosity_level, point_too_far_mask);
                     if (planner_aborted)
                         return cleanup_aborted_m45(fine_feedmultiply, original_endstops_state);
@@ -3213,6 +3208,8 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 					current_position[Z_AXIS] = MESH_HOME_Z_SEARCH;
 					plan_buffer_line_curposXYZE(homing_feedrate[Z_AXIS] / 40);
 					st_synchronize();
+                    if (planner_aborted)
+                        return cleanup_aborted_m45(fine_feedmultiply, original_endstops_state);
 					// if (result >= 0) babystep_apply();
 					#endif //HEATBED_V2
 				}
