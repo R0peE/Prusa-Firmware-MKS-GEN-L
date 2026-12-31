@@ -41,7 +41,7 @@ The BTT TMC2209 V1.3 modules expose MS1 and MS2 for standalone STEP/DIR microste
 
 Do not carry over a V1.2 current formula or VREF assumption to the V1.3 carrier. Current configuration is a separate hardware task and must be based on the exact motor and V1.3 carrier specifications; no current value is assumed by this firmware port.
 
-**Open hardware confirmation:** record the exact revision printed on each of the four BTT modules (for example V1.2 or V1.3), and confirm the F6 V1.4 socket jumpers and whether the board's MS1/MS2 nets are actually routed to those carrier pins in the chosen jumper configuration. Until this is confirmed, do not enable firmware-controlled MS1/MS2 selection and do not assume the old `X_MS1_PIN` / `X_MS2_PIN` definitions are usable.
+**User-confirmed configuration:** the installed modules are BTT TMC2209 V1.3 carriers, used in standalone STEP/DIR mode, with the user's existing F6 socket pin settings accepted as correct. The selected firmware target is 1/16 external STEP resolution. No firmware MS-pin control is used; the F6 MS1/MS2 macros remain `-1`. Further jumper or microstep-routing investigation is explicitly out of scope unless the user reports a hardware change or a concrete fault.
 
 References: [BTT TMC2209 V1.3 documentation](https://global.bttwiki.com/TMC2209.html), [TMC2209 datasheet, revision 1.09](https://www.analog.com/media/en/technical-documentation/data-sheets/TMC2209_datasheet_rev1.09.pdf), [FYSETC F6 board documentation](https://github.com/FYSETC/FYSETC-F6).
 
@@ -53,7 +53,7 @@ The active firmware pin assignments were compared against Klipper's upstream `ge
 - X/Y/Z MIN inputs agree with PK1/PJ1/PB6.
 - Hotend heater/thermistor agree with PE3/PK4; bed heater/thermistor agree with PH5/PK7.
 - FAN0 part cooling is PL5/D44; FAN1 hotend cooling is PL4/D45; FAN2/control-board fan is PL3/D46. This target intentionally uses FAN0 and FAN1 only; FAN2 remains unassigned.
-- The upstream board documentation describes six StepStick sockets and separate main/bed power inputs. Its published jumper recipes cover A4988/DRV8825-class, TMC2100, TMC2208 and TMC2130 arrangements, but do not specify the BTT TMC2209 V1.3 carrier. The TMC2209 socket-jumper/MS1/MS2 electrical routing therefore remains an unresolved hardware check; no TMC2208 recipe is being assumed.
+- The upstream board documentation describes six StepStick sockets and separate main/bed power inputs. Its published jumper recipes cover several driver families but do not explicitly document the user's BTT TMC2209 V1.3 carrier. The user has accepted the current socket/pin configuration, so this documentation gap does not trigger further investigation or firmware changes.
 
 This cross-check validates signal-name agreement at source level. It does not prove PCB revision-specific connector routing, fitted jumper states, voltage-selector positions, or electrical behavior on the user's board.
 
@@ -67,18 +67,17 @@ The vendor's V1.4 schematic (revision 1.0, dated 2020-07-28; eight sheets) was c
 - **Endstops:** the schematic labels X-MIN, Y-MIN and Z-MIN on the board connectors and routes them to the MCU nets corresponding to D63/PK1, D14/PJ1 and D12/PB6 respectively. This agrees with the active firmware X/Y/Z MIN assignments. The schematic alone does not establish the correct firmware inversion for the particular mechanical switches/probe; retain the configured polarity pending a powered logic-state check.
 - **Filament idler sensor:** the schematic exposes A8 on AUX-1. On the ATmega2560 this is digital D62/PK0, matching `IR_SENSOR_PIN=62`. This confirms the board-side signal route used by the firmware; it does not establish the sensor's powered output polarity or prove the harness is connected to that AUX-1 pin.
 - **Fan outputs:** FAN0, FAN1 and FAN2 each use a low-side MOSFET output and a three-position supply selector: JP17, JP18 and JP15 respectively. Each selector chooses the generated +12V/5A rail or the main input rail labelled +24V. The user confirms their connected fan outputs measure the same voltage as the PSU input (12 V with the present PSU; 24 V with a 24 V PSU). Firmware uses FAN0/D44 for part cooling and FAN1/D45 for the hotend fan; FAN2/D46 remains unused. This schematic confirms the selector/output topology, while the user's measurement confirms the voltage behavior of their board.
-- **Driver socket MS pins:** the V1.4 driver schematic routes the socket's MS1, MS2 and MS3/CS nets through the JP6 jumper header. This confirms that the socket's microstep/configuration pins are jumper-routed, but the available schematic extraction does not establish which exact JP6 shunt positions on the user's board produce VIO on both MS1 and MS2 for the BTT TMC2209 V1.3 carriers. The 1/16 target remains provisional until those physical jumper positions or logic levels are checked. Do not copy the TMC2208 UART/SPI jumper recipe onto the TMC2209 carrier.
+- **Driver socket MS pins:** the V1.4 schematic shows the socket's MS1, MS2 and MS3/CS nets routed through JP6. The firmware does not drive these pins; the user has confirmed the existing configuration is correct and selected 1/16 external STEP resolution. No further jumper-level investigation is planned.
 
 Primary source: [FYSETC official F6 V1.4 schematic PDF in the vendor repository](https://github.com/FYSETC/FYSETC-F6/blob/master/Hardware/V1.4/F6%20V1.4%20Sch.pdf). The signal assignments are independently cross-checked against both [FYSETC's own Marlin F6 1.3 (and 1.4) pin header](https://github.com/FYSETC/FYSETC-F6/blob/master/Firmware/Marlin/Marlin/src/pins/ramps/pins_FYSETC_F6_13.h) and [Klipper's generic FYSETC F6 configuration](https://github.com/Klipper3d/klipper/blob/master/config/generic-fysetc-f6.cfg). FYSETC's Marlin header explicitly lists X/Y/Z MIN as D63/D14/D12, the LCD/encoder pins and EXP1/EXP2 layout, and FAN0/FAN1/FAN2 as D44/D45/D46; these agree with this port.
 
 ## Items requiring schematic-level verification
 
-1. Confirm all F6 V1.4 stepper socket jumper routes and microstep-select pins. FYSETC's documentation distinguishes A4988/DRV8825-style jumper setup from standalone TMC2208 setup; TMC2209 carrier compatibility must be verified separately. The firmware should not assume the MS1/MS2 pin macros are correct simply because they exist in the old header.
-2. Fan MOSFET outputs, connector labels and supply-selector topology are now confirmed from the V1.4 schematic; the user has also confirmed the connected fan voltage tracks the PSU input. Do not enable fan RPM checks until the tach input and interrupt capability are proven.
-3. The EXP1/EXP2 signal mapping agrees with the firmware; physically verify connector orientation before powering the LCD.
-4. Confirm the exact heater, thermistor and SuperPINDA inputs against the V1.4 schematic, including ADC channel masks and the legacy `OLD_BED_HEATER` path.
-5. Confirm the board's motor-current PWM circuitry and pins. The old F6 pin header does not define the RAMBo `MOTOR_CURRENT_PWM_*_PIN` outputs, so the variant's PWM current defaults alone do not provide firmware current control. Keep the new target's motor current hardware-adjusted on each standalone driver module unless the F6 V1.4 schematic proves a supported control path.
-6. SD-card detect/SPI and the AUX-1 A8 filament-idler signal are mapped in the V1.4 schematic and agree with the firmware. Physical cable orientation and sensor logic remain to be checked.
+1. Fan MOSFET outputs, connector labels and supply-selector topology are confirmed from the V1.4 schematic; the user has confirmed the connected fan voltage tracks the PSU input. Fan RPM checks remain disabled because tach input/interrupt support is not established.
+2. The EXP1/EXP2 signal mapping agrees with the firmware; physical connector orientation is a hardware bring-up check.
+3. Heater, thermistor and SuperPINDA mappings agree with the active F6 configuration; physical sensor readings and heater output behavior remain hardware bring-up checks.
+4. The F6 does not expose the legacy RAMBo motor-current PWM interface in this configuration. Motor current remains adjusted on each standalone driver module.
+5. SD-card detect/SPI and the AUX-1 A8 filament-idler signal are mapped in the V1.4 schematic and agree with the firmware. Physical cable orientation and sensor logic remain hardware bring-up checks.
 
 ## Driver model
 
@@ -115,14 +114,14 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 - Socket jumpers: user reports the existing/default jumpers are still installed; no jumper changes have been made.
 - Driver connection: STEP/DIR/ENABLE only; no UART wiring or firmware driver communication.
 
-**Still unresolved:** "existing jumpers" does not identify their electrical state at each socket. Confirm the F6 V1.4 jumper diagram/schematic before deriving MS1/MS2 states. Do not infer the effective microstep setting from the presence of jumpers alone.
+**User-confirmed:** the existing F6 socket/pin configuration is accepted as correct. No further microstep jumper investigation is required for this port.
 
 
 ## Working microstep target (user decision)
 
-- Use **1/16 external STEP input microsteps** as the provisional target for all four BTT TMC2209 V1.3 carriers.
+- Use **1/16 external STEP input microsteps** as the user-confirmed firmware target for all four BTT TMC2209 V1.3 carriers.
 - For the BTT TMC2209 V1.3 standalone table above, this corresponds to MS2=VIO and MS1=VIO.
-- Treat this as the firmware/configuration target, not as confirmation that the F6 V1.4 sockets currently present those logic levels. The existing socket jumper arrangement still needs schematic/continuity confirmation.
+- Treat the existing hardware pin configuration as settled per the user's confirmation. No additional JP6 or MS1/MS2 investigation is planned.
 - Configure the firmware's steps/mm and any driver-specific step pulse assumptions consistently for 1/16 input microsteps. Do not confuse the carrier's internal interpolation with the external STEP input resolution.
 - Keep the generic STEP/DIR/ENABLE implementation; do not add UART or runtime microstep switching.
 - Revisit this decision only if the physical socket routing or a later driver choice requires a different external STEP resolution.
@@ -573,3 +572,13 @@ These findings are source-level behaviour checks. They do not establish safe har
 5. Trigger a controlled thermal-fault simulation only through a safe test procedure; confirm recoverable thermal pause and fatal thermal shutdown remain distinct.
 
 These checks have not been performed on the physical F6 printer. CI compilation does not validate motion-state recovery or physical stop timing.
+
+
+## Final source pass: LCD kill input and SD initialization
+
+- **LCD/encoder:** the F6 pin header maps the 20x4 controller signals and encoder pins to the values listed in the schematic cross-check. `ultralcd_init()` configures encoder A/B and click as inputs with pull-ups. No F6-specific code change is indicated by this review.
+- **Kill input D41:** `setup_killpin()` configures D41 as an input with pull-up. The main inactivity loop polls it and calls the existing `kill()` path only after the active-low input has accumulated the stock debounce threshold. It is not interrupt-driven and is not a hardware power disconnect or substitute for an emergency stop. The implementation is internally consistent with the active-low input convention; no board-specific change is justified by source inspection.
+- **SD interface:** `SDSS=53` selects the ATmega2560 hardware SPI SS pin; the SD library initializes the SPI bus on D50/D51/D52 and uses D53 as chip select. `ultralcd_init()` configures D49 card detect as input with pull-up. Because `SDCARDDETECTINVERTED` is undefined for this target, `IS_SD_INSERTED` treats a low D49 reading as card-present. The SD mount path calls the normal SdFat initialization and filesystem mount sequence. No F6-specific source defect was found.
+- **Physical boundary:** source review cannot establish the actual LCD cable orientation, card-detect switch polarity, connector continuity or SD socket power/level behavior. These are bring-up checks, not reasons for speculative firmware changes.
+
+This completes the source-level review of the remaining LCD kill and SD initialization interfaces. The outstanding work is physical validation on the assembled printer.
