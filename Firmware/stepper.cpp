@@ -1072,26 +1072,33 @@ void st_init()
 
   //Initialize Dir Pins
   #if defined(X_DIR_PIN) && X_DIR_PIN > -1
+    WRITE(X_DIR_PIN, INVERT_X_DIR);
     SET_OUTPUT(X_DIR_PIN);
   #endif
   #if defined(X2_DIR_PIN) && X2_DIR_PIN > -1
+    WRITE(X2_DIR_PIN, INVERT_X_DIR);
     SET_OUTPUT(X2_DIR_PIN);
   #endif
   #if defined(Y_DIR_PIN) && Y_DIR_PIN > -1
+    WRITE(Y_DIR_PIN, INVERT_Y_DIR);
     SET_OUTPUT(Y_DIR_PIN);
 
 	#if defined(Y_DUAL_STEPPER_DRIVERS) && defined(Y2_DIR_PIN) && (Y2_DIR_PIN > -1)
+	  WRITE(Y2_DIR_PIN, INVERT_Y_DIR);
 	  SET_OUTPUT(Y2_DIR_PIN);
 	#endif
   #endif
   #if defined(Z_DIR_PIN) && Z_DIR_PIN > -1
+    WRITE(Z_DIR_PIN, INVERT_Z_DIR);
     SET_OUTPUT(Z_DIR_PIN);
 
     #if defined(Z_DUAL_STEPPER_DRIVERS) && defined(Z2_DIR_PIN) && (Z2_DIR_PIN > -1)
+      WRITE(Z2_DIR_PIN, INVERT_Z_DIR);
       SET_OUTPUT(Z2_DIR_PIN);
     #endif
   #endif
   #if defined(E0_DIR_PIN) && E0_DIR_PIN > -1
+    WRITE(E0_DIR_PIN, INVERT_E_DIR);
     SET_OUTPUT(E0_DIR_PIN);
   #endif
 
@@ -1184,26 +1191,26 @@ void st_init()
     WRITE(X_STEP_PIN, INVERT_X_STEP_PIN);
     SET_OUTPUT(X_STEP_PIN);
 #ifdef DEBUG_XSTEP_DUP_PIN
+    WRITE(DEBUG_XSTEP_DUP_PIN, INVERT_X_STEP_PIN);
     SET_OUTPUT(DEBUG_XSTEP_DUP_PIN);
-    WRITE(DEBUG_XSTEP_DUP_PIN,INVERT_X_STEP_PIN);
 #endif //DEBUG_XSTEP_DUP_PIN
     disable_x();
   #endif
   #if defined(X2_STEP_PIN) && (X2_STEP_PIN > -1)
+    WRITE(X2_STEP_PIN, INVERT_X_STEP_PIN);
     SET_OUTPUT(X2_STEP_PIN);
-    WRITE(X2_STEP_PIN,INVERT_X_STEP_PIN);
     disable_x();
   #endif
   #if defined(Y_STEP_PIN) && (Y_STEP_PIN > -1)
     WRITE(Y_STEP_PIN, INVERT_Y_STEP_PIN);
     SET_OUTPUT(Y_STEP_PIN);
 #ifdef DEBUG_YSTEP_DUP_PIN
+    WRITE(DEBUG_YSTEP_DUP_PIN, INVERT_Y_STEP_PIN);
     SET_OUTPUT(DEBUG_YSTEP_DUP_PIN);
-    WRITE(DEBUG_YSTEP_DUP_PIN,INVERT_Y_STEP_PIN);
 #endif //DEBUG_YSTEP_DUP_PIN
     #if defined(Y_DUAL_STEPPER_DRIVERS) && defined(Y2_STEP_PIN) && (Y2_STEP_PIN > -1)
+      WRITE(Y2_STEP_PIN, INVERT_Y_STEP_PIN);
       SET_OUTPUT(Y2_STEP_PIN);
-      WRITE(Y2_STEP_PIN,INVERT_Y_STEP_PIN);
     #endif
     disable_y();
   #endif
@@ -1211,8 +1218,8 @@ void st_init()
     WRITE(Z_STEP_PIN, INVERT_Z_STEP_PIN);
     SET_OUTPUT(Z_STEP_PIN);
     #if defined(Z_DUAL_STEPPER_DRIVERS) && defined(Z2_STEP_PIN) && (Z2_STEP_PIN > -1)
+      WRITE(Z2_STEP_PIN, INVERT_Z_STEP_PIN);
       SET_OUTPUT(Z2_STEP_PIN);
-      WRITE(Z2_STEP_PIN,INVERT_Z_STEP_PIN);
     #endif
     #ifdef PSU_Delta
       init_force_z();
