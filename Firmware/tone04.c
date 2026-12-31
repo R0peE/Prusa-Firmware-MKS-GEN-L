@@ -38,6 +38,11 @@ void timer4_init(void)
 #ifdef EXTRUDER_0_AUTO_FAN_PIN
 void timer4_set_fan0(uint8_t duty)
 {
+#ifdef EXTRUDER_AUTO_FAN_USE_GPIO
+	// This board's hotend fan is not on OC4C/D8. Drive its actual GPIO pin
+	// directly; Timer4C is D8 on the ATmega2560 and D8 is the F6 bed output.
+	WRITE(EXTRUDER_0_AUTO_FAN_PIN, duty != 0);
+#else
 	if (duty == 0 || duty == 255)
 	{
 		// We use digital logic if the duty cycle is 0% or 100%
@@ -56,6 +61,7 @@ void timer4_set_fan0(uint8_t duty)
 		OCR4C = (((uint16_t)duty) * ((uint16_t)((TIMSK4 & _BV(OCIE4A)) ? OCR4A : 255U))) / 255U;
 		CRITICAL_SECTION_END;
 	}
+#endif
 }
 #endif //EXTRUDER_0_AUTO_FAN_PIN
 
@@ -87,10 +93,10 @@ void tone4(_UNUSED uint8_t _pin, uint16_t frequency)
 	CRITICAL_SECTION_START;
 	// Set calcualted prescaler
 	TCCR4B = (TCCR4B & 0b11111000) | prescalarbits;
-#ifdef EXTRUDER_0_AUTO_FAN_PIN
-	// Scale the fan PWM duty cycle so that it remains constant, but at the tone frequency
+#if defined(EXTRUDER_0_AUTO_FAN_PIN) && !defined(EXTRUDER_AUTO_FAN_USE_GPIO)
+	// Scale the Timer4C fan PWM duty cycle so that it remains constant at the tone frequency.
 	OCR4C = (OCR4C * ocr) / (uint16_t)((TIMSK4 & _BV(OCIE4A)) ? OCR4A : 255U);
-#endif //EXTRUDER_0_AUTO_FAN_PIN
+#endif // Timer4C fan PWM
 	// Set calcualted ocr
 	OCR4A = ocr;
 	// Enable Output compare A interrupt and timer overflow interrupt
@@ -103,10 +109,10 @@ void noTone4(_UNUSED uint8_t _pin)
 	CRITICAL_SECTION_START;
 	// Revert prescaler to CLK/1024
 	TCCR4B = (TCCR4B & 0b11111000) | _BV(CS42) | _BV(CS40);
-#ifdef EXTRUDER_0_AUTO_FAN_PIN
-	// Scale the fan OCR back to the original value.
+#if defined(EXTRUDER_0_AUTO_FAN_PIN) && !defined(EXTRUDER_AUTO_FAN_USE_GPIO)
+	// Restore the Timer4C fan PWM duty cycle.
 	OCR4C = (OCR4C * 255U) / (uint16_t)((TIMSK4 & _BV(OCIE4A)) ? OCR4A : 255U);
-#endif //EXTRUDER_0_AUTO_FAN_PIN
+#endif // Timer4C fan PWM
 	OCR4A = 255U;
 	// Disable Output compare A interrupt and timer overflow interrupt
 	TIMSK4 &= ~(_BV(OCIE4A) | _BV(TOIE4));
