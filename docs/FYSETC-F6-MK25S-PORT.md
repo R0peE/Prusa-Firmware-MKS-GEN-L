@@ -45,6 +45,20 @@ Do not carry over a V1.2 current formula or VREF assumption to the V1.3 carrier.
 
 References: [BTT TMC2209 V1.3 documentation](https://global.bttwiki.com/TMC2209.html), [TMC2209 datasheet, revision 1.09](https://www.analog.com/media/en/technical-documentation/data-sheets/TMC2209_datasheet_rev1.09.pdf), [FYSETC F6 board documentation](https://github.com/FYSETC/FYSETC-F6).
 
+## Independent F6 pin-map cross-check
+
+The active firmware pin assignments were compared against Klipper's upstream `generic-fysetc-f6.cfg` and the FYSETC F6 board documentation:
+
+- X/Y/Z/E0 STEP, DIR and ENABLE signals agree with the upstream ATmega2560 port mapping (PF0/PF1/PD7, PF6/PF7/PF2, PL6/PL1/PF4, PA4/PA6/PA2).
+- X/Y/Z MIN inputs agree with PK1/PJ1/PB6.
+- Hotend heater/thermistor agree with PE3/PK4; bed heater/thermistor agree with PH5/PK7.
+- FAN0 part cooling is PL5/D44; FAN1 hotend cooling is PL4/D45; FAN2/control-board fan is PL3/D46. This target intentionally uses FAN0 and FAN1 only; FAN2 remains unassigned.
+- The upstream board documentation describes six StepStick sockets and separate main/bed power inputs. Its published jumper recipes cover A4988/DRV8825-class, TMC2100, TMC2208 and TMC2130 arrangements, but do not specify the BTT TMC2209 V1.3 carrier. The TMC2209 socket-jumper/MS1/MS2 electrical routing therefore remains an unresolved hardware check; no TMC2208 recipe is being assumed.
+
+This cross-check validates signal-name agreement at source level. It does not prove PCB revision-specific connector routing, fitted jumper states, voltage-selector positions, or electrical behavior on the user's board.
+
+References: [Klipper upstream FYSETC F6 pin mapping](https://github.com/Klipper3d/klipper/blob/master/config/generic-fysetc-f6.cfg), [FYSETC F6 board documentation](https://github.com/FYSETC/FYSETC-F6).
+
 ## Items requiring schematic-level verification
 
 1. Confirm all F6 V1.4 stepper socket jumper routes and microstep-select pins. FYSETC's documentation distinguishes A4988/DRV8825-style jumper setup from standalone TMC2208 setup; TMC2209 carrier compatibility must be verified separately. The firmware should not assume the MS1/MS2 pin macros are correct simply because they exist in the old header.
