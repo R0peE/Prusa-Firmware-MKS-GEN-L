@@ -245,10 +245,10 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 
 ### SuperPINDA temperature-compensation settings
 
-- The F6 variant defines SUPERPINDA_SUPPORT and PINDA_TEMP_COMP but intentionally does not define PINDA_THERMISTOR. The ADC mask therefore remains limited to hotend ADC12 and bed ADC15; no probe thermistor is sampled.
-- EEPROM initialization sets EEPROM_PINDA_TEMP_COMPENSATION to 0 by default for this MK2.5S family. The LCD's SuperPINDA toggle changes that setting; it is a user-selectable firmware option, not proof of a measured probe temperature.
-- The legacy no-PINDA-thermistor G76 implementation still exists in the common source and uses bed-temperature-based probe compensation data. It is not part of the automatic fresh-printer wizard sequence. Do not run G76 or enable stored temperature compensation on the F6 build until its intended behavior with the actual SuperPINDA has been explicitly reviewed and validated; the SuperPINDA has internal temperature compensation and does not provide a thermistor output.
-- The normal G80 path can apply legacy bed-temperature compensation if EEPROM_TEMP_CAL_ACTIVE and the stored calibration status are set. A fresh EEPROM defaults that calibration inactive. Keep this inactive unless the legacy compensation path is deliberately validated for this hardware.
+- The F6 variant defines SUPERPINDA_SUPPORT but does not define PINDA_THERMISTOR or PINDA_TEMP_COMP. The ADC mask therefore remains limited to hotend ADC12 and bed ADC15; no probe thermistor is sampled, and the unsupported SuperPINDA temperature-compensation override is not exposed in the LCD menu.
+- The EEPROM_PINDA_TEMP_COMPENSATION field remains allocated for shared EEPROM-layout compatibility, but the F6 target does not use it as a runtime override.
+- The legacy no-PINDA-thermistor G76 implementation remains in the common source and uses bed-temperature-based probe compensation data. It is not part of the automatic fresh-printer wizard sequence. Do not run G76 on the F6 build unless its intended behavior with the actual SuperPINDA has been explicitly reviewed and validated; the SuperPINDA has internal temperature compensation and does not provide a thermistor output.
+- F6 defines DISABLE_PINDA_TEMP_COMPENSATION. This excludes the legacy thermistor-less G80 preheat/retry sequence and post-mesh application of bed-temperature-based PINDA Z offsets. Existing EEPROM_TEMP_CAL_ACTIVE and EEPROM_PROBE_TEMP_SHIFT values are ignored by F6; the EEPROM fields remain allocated so the common layout is unchanged.
 
 ### Current conclusions
 
@@ -256,9 +256,7 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 - The 7x7 mesh, probe offsets and core calibration dimensions match the stock MK25S RAMBo13a variant.
 - Remaining high-risk checks are physical: verify all MIN/probe signal states, top Z alignment, positive motor directions, SuperPINDA trigger repeatability, and filament sensor behavior before allowing the wizard to proceed beyond self-test.
 
-### Follow-up correction: SuperPINDA menu flag is not the bed-compensation gate
 
-A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime interpretation is inside has_temperature_compensation(), which is compiled only under PINDA_THERMISTOR. This F6 target does not define PINDA_THERMISTOR. The LCD SuperPINDA menu still reads/writes the EEPROM flag because PINDA_TEMP_COMP is defined, but the no-thermistor G80 compensation path is gated by EEPROM_TEMP_CAL_ACTIVE and calibration_status_pinda(), not by EEPROM_PINDA_TEMP_COMPENSATION. Therefore the visible SuperPINDA toggle must not be assumed to enable/disable the no-thermistor bed-temperature compensation path. Treat this as a UI/configuration inconsistency to resolve before release; do not change the legacy compensation algorithm or EEPROM semantics without checking the upstream MK25S intent and migration behavior.
 
 
 ## IR filament sensor, LCD and SD interface audit
