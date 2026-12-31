@@ -9,6 +9,7 @@
 #include "stepper.h"
 #include "temperature.h"
 #include "sm4.h"
+#include "planner.h"
 
 #define XYZCAL_PINDA_HYST_MIN 20  //50um
 #define XYZCAL_PINDA_HYST_MAX 100 //250um
@@ -136,13 +137,14 @@ pos_mm_t pos_2_mm(float pos){
 	return pos * 0.01f;
 }
 
-void xyzcal_measure_enter(void)
+bool xyzcal_measure_enter(void)
 {
 	DBG(_n("xyzcal_measure_enter\n"));
 	lcd_puts_at_P(4,3,PSTR("Measure center  ")); ////MSG_MEASURE_CENTER c=16
 	// disable heaters and stop motion before we initialize sm4
 	disable_heater();
 	st_synchronize();
+    if (planner_aborted) return false;
 
 	// disable incompatible interrupts
 	DISABLE_STEPPER_DRIVER_INTERRUPT();
@@ -154,6 +156,7 @@ void xyzcal_measure_enter(void)
 	sm4_stop_cb = 0;
 	sm4_update_pos_cb = xyzcal_update_pos;
 	sm4_calc_delay_cb = xyzcal_calc_delay;
+    return true;
 }
 
 void xyzcal_measure_leave(void)
@@ -252,6 +255,7 @@ uint16_t xyzcal_calc_delay(uint16_t, uint16_t)
 bool xyzcal_lineXYZ_to(int16_t x, int16_t y, int16_t z, uint16_t delay_us, int8_t check_pinda)
 {
 //	DBG(_n("xyzcal_lineXYZ_to x=%d y=%d z=%d  check=%d\n"), x, y, z, check_pinda);
+	if (planner_aborted) return false;
 	x -= (int16_t)count_position[0];
 	y -= (int16_t)count_position[1];
 	z -= (int16_t)count_position[2];
@@ -262,7 +266,7 @@ bool xyzcal_lineXYZ_to(int16_t x, int16_t y, int16_t z, uint16_t delay_us, int8_
 	//	uint32_t u = _micros();
 	bool ret = sm4_line_xyz_ui(abs(x), abs(y), abs(z)) ? true : false;
 	//	u = _micros() - u;
-	return ret;
+	return planner_aborted ? false : ret;
 }
 
 /// Moves printer to absolute position [x,y,z] defined in millimeters
@@ -292,6 +296,7 @@ bool xyzcal_spiral2(int16_t cx, int16_t cy, int16_t z0, int16_t dz, int16_t radi
 
 	for (; ad < 720; ad++)
 	{
+        if (planner_aborted) break;
 		if (radius > 0)
 		{
 			dad = dad_max - (ad / k);
@@ -1004,11 +1009,12 @@ BedSkewOffsetDetectionResultType xyzcal_scan_and_process(){
 
 BedSkewOffsetDetectionResultType xyzcal_find_bed_induction_sensor_point_xy(void) {
     // DBG(_n("xyzcal_find_bed_induction_sensor_point_xy x=%ld y=%ld z=%ld\n"), count_position[X_AXIS], count_position[Y_AXIS], count_position[Z_AXIS]);
-	BedSkewOffsetDetectionResultType ret = BED_SKEW_OFFSET_DETECTION_POINT_NOT_FOUND;
-	xyzcal_measure_enter();
-	if (xyzcal_searchZ())
+	BedSkewOffsetDetectionResultType ret = BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
+    if (planner_aborted || !xyzcal_measure_enter()) return ret;
+	if (!planner_aborted && xyzcal_searchZ())
 		ret = xyzcal_scan_and_process();
 	xyzcal_measure_leave();
+    if (planner_aborted) ret = BED_SKEW_OFFSET_DETECTION_POINT_SCAN_FAILED;
 	return ret;
 }
 
