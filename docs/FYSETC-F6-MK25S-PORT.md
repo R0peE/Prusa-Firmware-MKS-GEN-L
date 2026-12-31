@@ -133,3 +133,10 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 - The generic MS1/MS2 helper implementations are now compiled only when real MS1 GPIO pins are present. With the F6 socket jumpers selecting the resolution, the firmware no longer builds unused GPIO read/write helpers for `-1` pins.
 - The pulley self-test still performs its motion/endstop checks, but the temporary current-boost/restore operations are compiled only for boards that actually define the motor-current PWM output. The F6 version therefore tests the mechanical path at the carrier's fixed hardware current.
 - The first CI build failed because `microstep_readings()` attempted to use `READ(-1)` after the F6 MS pins were disabled. This was corrected by guarding the complete microstep GPIO helper set. Later CI runs are being used to validate the correction.
+
+
+## ADC build failure and correction
+
+- CI exposed that the ADC configuration conditional had the same logical-OR bug previously identified in the community-language conditional. The OR expression was true for all boards, so the F6-specific two-channel mask (ADC12 hotend, ADC15 bed) was never selected. The ADC initializer then failed its compile-time assertion because it starts at channel 12 but the generic mask did not include channel 12.
+- Corrected only the ADC selection condition to logical AND. The separate community-language conditional remains unchanged pending the language/flash decision.
+- Expected F6 ADC configuration is now exactly two channels: ADC12 / A12 for the hotend thermistor and ADC15 / A15 for the bed thermistor. The SuperPINDA thermistor channel remains intentionally unused in the thermistor-less SuperPINDA mode.
