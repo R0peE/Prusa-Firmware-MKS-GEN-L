@@ -83,6 +83,7 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 
 ## User-confirmed hardware
 
+- Power supply: the original MK2.5S 12 V supply has been retained (user-confirmed). The exact wiring of the F6 main input and separate BED IN still needs physical confirmation.
 - Driver modules: four BIGTREETECH TMC2209 V1.3 carriers.
 - Installation: FYSETC F6 V1.4 onboard driver sockets.
 - Socket jumpers: user reports the existing/default jumpers are still installed; no jumper changes have been made.
@@ -307,7 +308,7 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 ### Cooling and driver-current implications
 
 - The F6 target has no configured controller-fan output (CONTROLLERFAN_PIN is -1). FAN0/D44 is the part-cooling output and FAN1/D45 is assigned to the hotend's automatic cooling fan; FAN2/D46 is currently unused.
-- The F6 V1.4 schematic gives each fan output its own supply selector: JP17 for FAN0/D44, JP18 for FAN1/D45 and JP15 for FAN2/D46. Each selects between the regulated +12V/5A rail and the board's main input rail (labelled +24V in the schematic). The MK2.5S family is a 12V system; verify the actual PSU voltage and measure each selected fan header before connecting the stock fans. Do not assume the silk-screen rail name is the voltage present in a 12V-powered build.
+- The F6 V1.4 schematic gives each fan output its own supply selector: JP17 for FAN0/D44, JP18 for FAN1/D45 and JP15 for FAN2/D46. Each selects between the +12V/5A rail and the board's main input rail (labelled +24V in the schematic). The user has confirmed that the original 12 V MK2.5S supply is retained, so the main-input rail is 12 V in this build despite the schematic net label. The +12V/5A option is also nominally 12 V. Before connecting the stock fans, verify the selector position on the actual board and measure the voltage at each fan header; do not rely on the schematic net label alone.
 - BTT specifies active cooling for the TMC2209 V1.3 carrier above 1.2 A. Z_AXIS_ALWAYS_ON is enabled, so the Z drivers are deliberately kept enabled. The firmware does not control standalone driver current and cannot reduce it during idle or power-panic handling. Carrier heatsinks and adequate airflow must therefore be provided and verified against the actual motor current. If a dedicated driver fan is required, FAN2 is available but is not configured by this port; do not repurpose the part-cooling or hotend fan outputs.
 
 ### Current conclusions
@@ -461,7 +462,7 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 ## Bed-heater PWM routing: why OLD_BED_HEATER is required
 
 - The F6 does not need a special bed MOSFET driver or unusual heater polarity. Its board documentation describes a dedicated heated-bed MOSFET output and a separate bed power input; the firmware F6 pin map assigns the bed control signal to D8/PH5.
-- FYSETC specifies a main power input rated 12–24 V / 10 A max and a separate BED IN rated 12–24 V / 15 A max; BED OUT is also rated 15 A max. The MK2.5S family is a 12 V system. Verify the actual PSU voltage and that both the F6 main input and separate bed input are wired according to the V1.4 power schematic before connecting the MK52 bed; do not infer the voltage from the schematic's `+24V` net label. Measure the bed output with the heater disconnected before the first powered test.
+- FYSETC specifies a main power input rated 12–24 V / 10 A max and a separate BED IN rated 12–24 V / 15 A max; BED OUT is also rated 15 A max. The user has confirmed that the original 12 V MK2.5S supply is retained. The F6 main input and separate BED IN must both receive the correct 12 V supply according to the V1.4 power schematic; the exact physical wiring remains unverified. Do not infer the voltage from the schematic's `+24V` net label. Measure the bed output with the heater disconnected before the first powered test.
 - The inherited Prusa heatbed-noise-suppression implementation is hard-wired to ATmega2560 Timer0 channel B (OC0B). `timer02.c::timer0_init()` configures OC0B and enables the Timer0 overflow ISR; `heatbed_pwm.cpp` modulates OCR0B through its edge-ramping automaton. On the ATmega2560, OC0B is D4/PG5, whereas D8 is PH5/OC4C. Thus the stock Prusa Timer0 bed waveform is routed to D4, not to the F6's D8 bed MOSFET input.
 - The normal fast software-PWM branch in `temperature.cpp::soft_pwm_core()` does not otherwise switch `HEATER_BED_PIN`. The `OLD_BED_HEATER` block supplies the missing GPIO switching on the actual configured bed pin, using the existing Timer2 software-PWM interrupt and `soft_pwm_bed` duty value. This is why removing the define makes the bed remain off: the PID still computes a duty, but the F6 output pin is not driven by that path.
 - Timer4 channel C is also D8. Timer4 is already used by the shared beeper/tone implementation, and the original hotend-fan PWM assumption also targeted OC4C. The F6-specific hotend-fan GPIO correction prevents Timer4C from taking control of D8. The legacy bed GPIO method therefore avoids relying on Timer4 hardware PWM and avoids that timer conflict.
