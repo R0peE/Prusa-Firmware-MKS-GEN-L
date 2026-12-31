@@ -404,3 +404,10 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - The final active F6 map is internally consistent with the target-specific source paths reviewed: X/Y/Z/E STEP/DIR/ENABLE; X/Y MIN switches and Z_MIN/SuperPINDA; hotend heater D5 / ADC12; bed heater D8 / ADC15; part fan D44; hotend fan D45; beeper D37; LCD D16/D17/D23/D25/D27/D29; encoder D31/D33/click D35; kill D41; SD detect D49 and SPI D50-D53; IR filament sensor D62; software I2C D20/D21.
 - Timer ownership, output-compare disconnection and GPIO/software-PWM fan selection are documented in the earlier timer audit. The analog A12 vs digital D12 naming overlap is intentional; the unused A7 probe-thermistor alias conflicts with D61/Y_DIR only if the disabled `PINDA_THERMISTOR` option is enabled.
 - The board header describes F6 1.3/1.4, but the user's board is F6 V1.4. Firmware source confirms the MCU pin mapping; it cannot establish connector orientation, board-revision copper routing, jumper electrical state, MOSFET polarity or peripheral power levels. Those remain hardware verification items.
+
+
+### M42/M226 sensitive-pin protection correction
+
+- The final G-code pin audit found that the shared `SENSITIVE_PINS` list protected the bed heater, part-cooling fan, stepper signals, endstops and thermistor ADC aliases, but omitted `EXTRUDER_0_AUTO_FAN_PIN`. On F6 this is D45, so M42/M226 could otherwise manipulate the hotend fan pin independently of automatic temperature control.
+- Added a guarded `_AUTO_FAN_PINS` entry to the shared sensitive-pin list when a valid `EXTRUDER_0_AUTO_FAN_PIN` exists. This protects D45 on F6 and the corresponding hotend auto-fan output on other supported boards without adding invalid pins when the feature is absent.
+- This is a safety-oriented G-code access restriction; it does not change automatic fan operation or the pin assignment.
