@@ -471,3 +471,16 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - The shared `bedPWMDisabled` flag is now declared and defined `volatile`, because it is written by the foreground MBL calibration path and read asynchronously by the heater PWM interrupt paths.
 - The legacy bed GPIO path now also honors `bedPWMDisabled`: it holds the physical bed output in its current state during the brief PINDA/MBL measurement window, matching the intent of the stock heatbed PWM automaton. Previously, the old path ignored this flag, so the MBL interference-suppression request did not freeze the actual F6 bed output.
 - This is a pin/timer-routing difference, not evidence of a different MOSFET topology. The MOSFET remains a power switch; firmware PWM is the logic signal driving its gate circuit. Confirm actual D8 switching and bed heating with the heater disconnected or a safe test load before connecting the MK52 bed. The board's separate bed supply, current rating, connector wiring and MOSFET thermal condition must be checked independently.
+
+
+## Follow-up audit: output-latch initialization and timer ownership
+
+- The heater, bed and part-cooling GPIOs are now explicitly preloaded LOW before their DDR bits are changed to output in `soft_pwm_init()`. The beeper and hotend-fan GPIOs receive the same treatment in `timer4_init()`. This makes the intended inactive startup level explicit instead of relying only on reset-default PORT latch values. Thermal management later enables the hotend fan at its configured threshold or on a fault.
+- Timer ownership was rechecked in the active F6 configuration: Timer1 remains the stepper pulse scheduler; Timer2 supplies system time and the software-PWM ISR; Timer4 supplies beeper tone interrupts while F6 hotend-fan control stays on D45 GPIO; Timer5 runs the temperature-manager CTC interrupt. Timer5 compare outputs A/B are disconnected by the generic temperature setup, and channel C is explicitly disconnected by the F6 `TEMP_TIM_DISABLE_COMC` option because OC5C is D44, the part-cooling fan pin.
+- `soft_pwm_init()` configures the heater and fan GPIOs before calling `timer0_init()`; with `OLD_BED_HEATER`, Timer0 OC0B and its overflow interrupt are then disconnected/disabled, and the Timer2 software-PWM interrupt is enabled for the actual D8 bed output. The F6 Timer4C fan route is also bypassed, so D8 is not shared with the hotend fan or beeper.
+- This remains a source-level startup review. Verify heater outputs stay inactive through reset/boot and idle with a meter or scope before connecting the MK52 bed or hotend cartridge. The GPIO latch ordering cannot prove board-level MOSFET polarity, bootloader behavior on the actual unit, or transient behavior under power sequencing.
+
+## CI regression coverage for shared legacy bed-PWM code
+
+- The existing MKS GEN L MK2.5S variant also defines `OLD_BED_HEATER`. Because the Timer0 initialization and legacy bed software-PWM path are shared source, the build workflow now compiles the existing `MK25S-MKS-GEN-L` English target as a regression check in addition to the F6 English and selected-language builds.
+- A successful regression build will establish compile compatibility for that target, not physical bed-heater compatibility or full functional validation.
