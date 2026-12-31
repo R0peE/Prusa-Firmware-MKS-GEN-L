@@ -2728,6 +2728,12 @@ static void gcode_G80()
         st_synchronize();
         if (planner_aborted)
         {
+            // A stop/abort may interrupt G80 while endstop-move settings and
+            // the mesh-leveling activity flag are still active. Restore the
+            // runtime state before returning to the main loop.
+            clean_up_after_endstop_move(l_feedmultiply);
+            mesh_bed_leveling_flag = false;
+            KEEPALIVE_STATE(NOT_BUSY);
             custom_message_type = custom_message_type_old;
             custom_message_state = custom_message_state_old;
             return;
