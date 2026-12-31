@@ -502,3 +502,29 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - STEP pins (including optional secondary/debug step pins) now have their configured idle level written before changing direction to output. X/Y/Z DIR pins likewise preload their configured inversion level before output enable; the legacy E direction pin has no corresponding inversion macro in this firmware and retains its original output initialization.
 - These are latch-ordering changes only; enable polarity, direction inversion, step polarity, timer scheduling and motion planning are unchanged. The F6's drivers should remain disabled during initialization.
 - This is not a substitute for checking driver-enable polarity on the actual F6/carrier combination. First power-on validation should confirm all four drivers remain disabled until a commanded move, and that no axis twitches during reset or startup.
+
+
+
+## Runtime audit: startup recovery and first-boot behaviour
+
+Source-reviewed against the active F6 feature branch. No EEPROM was erased or modified on physical hardware.
+
+- Startup explicitly disables any watchdog state inherited from the bootloader before initializing timers and the LCD. The F6 watchdog configuration then uses the longer board-specific timeout during software reset/startup and switches to the normal four-second runtime watchdog after initialization. This avoids inheriting a stale watchdog from an older bootloader; it does not prove the actual bootloader's reset behavior on the target board.
+- The firmware checks the stored printer type and motherboard type separately. A printer-type change resets the M500 motion/configuration settings to compiled defaults. A motherboard-only change displays the board-change confirmation but preserves the existing M500 settings. Because the F6 target intentionally keeps the MK25S printer type and the existing M500 layout/version is still `V2`, moving an already-configured MK25S EEPROM from RAMBo to F6 can retain user-customized M92 steps/mm, feedrates and accelerations. Before any motion after a board change, inspect M503 and explicitly confirm X/Y/Z/E steps/mm are 100/100/400/133 for the selected 1/16 external STEP configuration. Do not assume the board-change prompt resets motion settings.
+- The M500 record still has the legacy `axis_ustep_resolution[4]` field. In a non-TMC build it defaults to 16 but is not applied to the F6 carrier pins; the F6 MS1/MS2 macros are disabled and physical socket/carrier configuration determines the external STEP resolution. The EEPROM record size remains guarded at 209 bytes and its version remains `V2`; no record-layout migration was introduced.
+- On erased EEPROM, the wizard-active byte is initialized to 1 and the calibration-status migration initializes an unknown status conservatively. The normal first-boot wizard then runs. Firmware-version upgrades can resume missing wizard steps through the Restore state. The startup call to `factory_reset()` is only a boot-time encoder-hold check; it does not erase EEPROM during an ordinary boot.
+- The filament sensor is initialized before the later `eeprom_init()` call. On blank EEPROM, erased sensor enable/autoload/runout bytes are truthy and are interpreted by this firmware as the enabled defaults; the action sentinel is normalized to Continue. Existing stored 0/1 settings are preserved. No initialization-order change was made.
+- The F6 target does not define `UVLO_SUPPORT`. Consequently, the power-panic interrupt and saved-motion recovery implementation in `power_panic.cpp` is excluded, and the startup recovery prompt/automatic resume block is not compiled. A pending UVLO record from another firmware is not a supported F6 recovery source. Power loss during a print will not resume the print automatically; the printer must be treated as requiring a fresh, supervised startup and homing sequence.
+- The setup code still initializes the generic UVLO EEPROM bytes to defaults for shared-firmware compatibility, but this does not enable the UVLO feature. No power-loss detection input or hardware power-fail signal is assigned in the F6 pin map.
+- The F6-specific `DISABLE_PINDA_TEMP_COMPENSATION` guard excludes the legacy thermistor-less G80 preheat/retry and Z-offset application code. Old `EEPROM_TEMP_CAL_ACTIVE` and probe-temperature-shift values are therefore ignored on F6, including values carried over from a previous MK25S firmware. The EEPROM bytes remain allocated so the common EEPROM layout is unchanged.
+- The firmware's ordinary watchdog reset path is not a print-recovery mechanism. With UVLO disabled, a watchdog reset or brownout restarts normal setup; it does not restore an SD print's saved planner state. Do not treat a reset as a pause/resume operation.
+
+### First-boot / board-change operator checks
+
+1. Before enabling heaters or moving motors, inspect the startup board/printer confirmation and verify the intended MK25S/F6 identity.
+2. Query `M503` and verify X/Y/Z/E steps/mm are 100/100/400/133. Check other retained M500 motion settings against the intended baseline; do not blindly import unknown RAMBo tuning.
+3. Confirm the wizard starts on blank EEPROM and that calibration status is not being mistaken for completed physical calibration.
+4. Verify filament sensor present/absent logic independently; a successful non-MMU self-test does not prove the sensor wiring.
+5. Expect no power-panic print recovery on F6. After an unexpected reset, inspect the machine, clear any unsafe state, and home only after endstop/probe signals and motor directions have been validated.
+
+These findings are source-level behaviour checks. They do not establish safe hardware power-up, reliable EEPROM retention, correct physical sensor polarity, or safe motion/heating.
