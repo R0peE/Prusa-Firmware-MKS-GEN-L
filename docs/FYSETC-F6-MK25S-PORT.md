@@ -59,14 +59,26 @@ This cross-check validates signal-name agreement at source level. It does not pr
 
 References: [Klipper upstream FYSETC F6 pin mapping](https://github.com/Klipper3d/klipper/blob/master/config/generic-fysetc-f6.cfg), [FYSETC F6 board documentation](https://github.com/FYSETC/FYSETC-F6).
 
+## FYSETC F6 V1.4 schematic cross-check
+
+The vendor's V1.4 schematic (revision 1.0, dated 2020-07-28; eight sheets) was checked against the active firmware pin header and variant:
+
+- **LCD EXP1/EXP2:** EXP1 carries BEEP, BTN_ENC, LCD_EN, LCD_RS and LCD_D4..D7; EXP2 carries BTN_EN1/BTN_EN2 plus SD SPI and card-detect signals. The schematic's net labels map to D37 (beeper), D35 (encoder click), D17 (LCD enable), D16 (LCD RS), D23/D25/D27/D29 (LCD data), D31/D33 (encoder A/B), D53/D52/D51/D50 (SD SS/SCK/MOSI/MISO), and D49 (card detect). These match the active F6 pin header. The EXP1/EXP2 connector pin assignments therefore match the firmware's logical signal map; physical cable orientation should still be checked before powering the LCD.
+- **Endstops:** the schematic labels X-MIN, Y-MIN and Z-MIN on the board connectors and routes them to the MCU nets corresponding to D63/PK1, D14/PJ1 and D12/PB6 respectively. This agrees with the active firmware X/Y/Z MIN assignments. The schematic alone does not establish the correct firmware inversion for the particular mechanical switches/probe; retain the configured polarity pending a powered logic-state check.
+- **Filament idler sensor:** the schematic exposes A8 on AUX-1. On the ATmega2560 this is digital D62/PK0, matching `IR_SENSOR_PIN=62`. This confirms the board-side signal route used by the firmware; it does not establish the sensor's powered output polarity or prove the harness is connected to that AUX-1 pin.
+- **Fan outputs:** FAN0, FAN1 and FAN2 each use a low-side MOSFET output and a three-position supply selector: JP17, JP18 and JP15 respectively. Each selector chooses the generated +12V/5A rail or the main input rail labelled +24V. The user confirms their connected fan outputs measure the same voltage as the PSU input (12 V with the present PSU; 24 V with a 24 V PSU). Firmware uses FAN0/D44 for part cooling and FAN1/D45 for the hotend fan; FAN2/D46 remains unused. This schematic confirms the selector/output topology, while the user's measurement confirms the voltage behavior of their board.
+- **Driver socket MS pins:** the V1.4 driver schematic routes the socket's MS1, MS2 and MS3/CS nets through the JP6 jumper header. This confirms that the socket's microstep/configuration pins are jumper-routed, but the available schematic extraction does not establish which exact JP6 shunt positions on the user's board produce VIO on both MS1 and MS2 for the BTT TMC2209 V1.3 carriers. The 1/16 target remains provisional until those physical jumper positions or logic levels are checked. Do not copy the TMC2208 UART/SPI jumper recipe onto the TMC2209 carrier.
+
+Primary source: [FYSETC official F6 V1.4 schematic PDF in the vendor repository](https://github.com/FYSETC/FYSETC-F6/blob/master/Hardware/V1.4/F6%20V1.4%20Sch.pdf). The board's signal mapping is also independently cross-checked against [Klipper's generic FYSETC F6 configuration](https://github.com/Klipper3d/klipper/blob/master/config/generic-fysetc-f6.cfg).
+
 ## Items requiring schematic-level verification
 
 1. Confirm all F6 V1.4 stepper socket jumper routes and microstep-select pins. FYSETC's documentation distinguishes A4988/DRV8825-style jumper setup from standalone TMC2208 setup; TMC2209 carrier compatibility must be verified separately. The firmware should not assume the MS1/MS2 pin macros are correct simply because they exist in the old header.
-2. Confirm the F6 V1.4 fan MOSFET outputs, connector labels, PWM capability, the JP17/JP18/JP15 supply-selector positions and actual voltage at FAN0/FAN1. Do not enable fan RPM checks until the tach input and interrupt capability are proven.
-3. Confirm the LCD EXP1/EXP2 connector orientation and signal mapping against the original MK2.5S LCD.
+2. Fan MOSFET outputs, connector labels and supply-selector topology are now confirmed from the V1.4 schematic; the user has also confirmed the connected fan voltage tracks the PSU input. Do not enable fan RPM checks until the tach input and interrupt capability are proven.
+3. The EXP1/EXP2 signal mapping agrees with the firmware; physically verify connector orientation before powering the LCD.
 4. Confirm the exact heater, thermistor and SuperPINDA inputs against the V1.4 schematic, including ADC channel masks and the legacy `OLD_BED_HEATER` path.
 5. Confirm the board's motor-current PWM circuitry and pins. The old F6 pin header does not define the RAMBo `MOTOR_CURRENT_PWM_*_PIN` outputs, so the variant's PWM current defaults alone do not provide firmware current control. Keep the new target's motor current hardware-adjusted on each standalone driver module unless the F6 V1.4 schematic proves a supported control path.
-6. Confirm SD-card detect and SPI wiring, and the PAT9125/IR filament sensor wiring.
+6. SD-card detect/SPI and the AUX-1 A8 filament-idler signal are mapped in the V1.4 schematic and agree with the firmware. Physical cable orientation and sensor logic remain to be checked.
 
 ## Driver model
 
