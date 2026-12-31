@@ -15,6 +15,14 @@ void timer0_init(void)
 {
 	CRITICAL_SECTION_START;
 
+#ifdef OLD_BED_HEATER
+	// OLD_BED_HEATER uses the Timer2 software-PWM path to drive the actual
+	// bed MOSFET input. Timer0/OC0B is D4 on the ATmega2560, not this board's
+	// bed output (D8). Leave OC0B disconnected and disable the heatbed ISR;
+	// preserve the Arduino core's Timer0 timebase configuration.
+	TCCR0A &= ~(_BV(COM0B1) | _BV(COM0B0));
+	TIMSK0 &= ~_BV(TOIE0);
+#else
 	TCNT0  = 0;
 	// Fast PWM duty (0-255).
 	// Due to invert mode (following rows) the duty is set to 255, which means zero all the time (bed not heating)
@@ -23,6 +31,7 @@ void timer0_init(void)
 	TCCR0A = (1 << WGM01) | (1 << WGM00) | (1 << COM0B1) | (1 << COM0B0);
 	TCCR0B = (1 << CS01);    // CLK/8 prescaling
 	TIMSK0 |= (1 << TOIE0);  // enable timer overflow interrupt
+#endif
 
 	CRITICAL_SECTION_END;
 }
