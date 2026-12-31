@@ -2459,6 +2459,12 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
 {
 	// Flag for the display update routine and to disable the print cancelation during homing.
 	st_synchronize();
+    if (planner_aborted) {
+        axis_known_position[X_AXIS] = false;
+        axis_known_position[Y_AXIS] = false;
+        axis_known_position[Z_AXIS] = false;
+        return;
+    }
 	homing_flag = true;
 
 #if 0
