@@ -359,3 +359,10 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - Built source commit: `1cb338acf108db924874f6c2ec6972a41adf3232`.
 - Artifact: `MK25S-FYSETC-F6-FIRMWARE` (ID `18293264528`), SHA-256 `88b8daeaf32516ff3000110ddb44e21006ac6a66eca2dbee3d5b9b8bdaf46d7b`; expiry 2027-03-31.
 - CI verifies compilation and artifact creation only. It does not validate physical pin routing, jumper states, motor directions, thermistor accuracy, fan/bed electrical interaction, LCD/SD wiring or calibration behavior.
+
+
+## Analog/digital pin-alias check
+
+- A numeric overlap in the board header (`Z_MIN_PIN=12` and `TEMP_0_PIN=12`) is not a physical collision: `Z_MIN_PIN` is digital D12, while `TEMP_0_PIN` is ADC channel A12 (digital pin D66 on the ATmega2560).
+- A more important latent conflict exists for the unused probe thermistor input: `TEMP_PINDA_PIN=7` means ADC channel A7, which is also digital D61/PF7. The F6 assigns D61 to `Y_DIR_PIN`. The current build does not define `PINDA_THERMISTOR`, does not sample ADC7, and uses the digital SuperPINDA input on D12 instead; therefore there is no active conflict. Do not enable `PINDA_THERMISTOR` on this pin map without relocating the thermistor input and re-auditing the ADC/GPIO routing.
+- The source-level numeric pin scan found no other duplicate active digital GPIO assignments in the F6 board header. This does not replace checking the F6 V1.4 schematic and connectors.
