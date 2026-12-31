@@ -1,0 +1,42 @@
+name: FYSETC F6 MK2.5S build
+
+on:
+  push:
+    branches:
+      - feature/fysetc-f6-mk25s
+  pull_request:
+    paths:
+      - 'Firmware/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'lib/**'
+      - 'utils/**'
+      - '.github/workflows/fysetc-f6-build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build python3-pyelftools python3-regex python3-polib
+
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Bootstrap firmware dependencies
+        run: ./utils/bootstrap.py
+
+      - name: Build FYSETC F6 MK2.5S English firmware
+        run: |
+          mkdir build
+          cd build
+          cmake .. -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=../cmake/AvrGcc.cmake \
+            -DFW_VARIANTS=MK25S-FYSETC-F6
+          ninja MK25S-FYSETC-F6_ENGLISH
