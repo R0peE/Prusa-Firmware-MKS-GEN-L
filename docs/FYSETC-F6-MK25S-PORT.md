@@ -408,12 +408,9 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 - The board header describes F6 1.3/1.4, but the user's board is F6 V1.4. Firmware source confirms the MCU pin mapping; it cannot establish connector orientation, board-revision copper routing, jumper electrical state, MOSFET polarity or peripheral power levels. Those remain hardware verification items.
 
 
-### M42/M226 sensitive-pin protection correction
+### M42/M226 pin access
 
-- The final G-code pin audit found that the shared `SENSITIVE_PINS` list protected the bed heater, part-cooling fan, stepper signals, endstops and thermistor ADC aliases, but omitted `EXTRUDER_0_AUTO_FAN_PIN`. On F6 this is D45, so M42/M226 could otherwise manipulate the hotend fan pin independently of automatic temperature control.
-- Added guarded `_AUTO_FAN_PINS`, `_IR_SENSOR_PINS`, `_KILL_PINS` and `_SDCARD_DETECT_PINS` entries to the shared sensitive-pin list when the corresponding pins exist. This protects the F6 hotend auto-fan (D45), digital filament sensor (D62), kill input (D41) and SD-card detect input (D49). It prevents M42 from changing these inputs to outputs or overriding their state, and prevents M226 from waiting on protected control inputs.
-- The existing list continues to protect heaters, part-cooling fan, stepper signals, endstops and thermistor ADC aliases. No PSU-latch, SD-power or controller-fan pin guard is added for this F6 port because those outputs are not assigned on the F6 target.
-- This is a narrowly scoped G-code pin-access restriction for functions actually present on the F6; it does not change automatic fan operation, sensor configuration, or pin assignment.
+- The shared `SENSITIVE_PINS` list is left unchanged from upstream Prusa. This port does not add a global G-code pin-access policy or expand the generic protected-pin list.
 
 
 
