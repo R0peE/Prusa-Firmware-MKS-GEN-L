@@ -106,7 +106,7 @@ A successful compile is not proof of correct pin mapping. Before enabling heater
 - The MK25S-FYSETC-F6 default axis steps are written explicitly as `{100, 100, 400, 133}`. The Z value is numerically identical to the previous `3200/8`; this makes the intended 1/16 external STEP configuration easier to audit.
 - Reviewed the community language group condition and deliberately left it unchanged: switching to logical AND would remove group 1 languages (including Hungarian) from this target. Decide the intended language set and flash budget before revisiting it.
 - No TMC2130 support is enabled by the FYSETC variant. TMC2130 source files remain in the common source list, but their driver-specific code is guarded by `#ifdef TMC2130`; continue auditing the compile definitions and runtime menu paths before treating the driver integration as complete.
-- The repository's original GitHub Actions workflow does not trigger on pushes to this feature branch (its push filter is limited to `MK3` / `MK3_*` branches and version tags). A focused `.github/workflows/fysetc-f6-build.yml` workflow has now been added for this branch; it configures only `MK25S-FYSETC-F6` and builds the English image. No workflow run is visible yet, so the changes remain **not compile-tested**.
+- The repository's original GitHub Actions workflow does not trigger on pushes to this feature branch (its push filter is limited to `MK3` / `MK3_*` branches and version tags). A focused `.github/workflows/fysetc-f6-build.yml` workflow has now been added for this branch; it configures only `MK25S-FYSETC-F6` and builds the English image. The focused workflow now builds the English image and all selected language variants; the latest successful run is recorded in the CI section at the end of this document.
 
 
 ## Board pin-map corrections (FYSETC F6 V1.4)
@@ -351,3 +351,12 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - D53 is also the ATmega2560 hardware SS pin and is explicitly configured as an output by the SD driver, as required for master SPI mode. D49 card detect is configured as an input with pull-up by ultralcd_init(); current shared logic treats insertion as active-low because SDCARDDETECTINVERTED is undefined.
 - setup_killpin() is called from setup() and configures D41 as input with pull-up. The main inactivity loop polls it and invokes the kill path after a sustained active-low reading; it is not an interrupt-driven emergency stop.
 - The code paths are internally consistent. Actual F6 socket routing, card-detect switch polarity, LCD kill-button wiring and SD power/level circuitry remain hardware checks.
+
+
+## Latest CI verification
+
+- GitHub Actions workflow run 39: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52879571769
+- Result: success. The English firmware build, all selected language variants and firmware HEX artifact upload completed successfully.
+- Built source commit: `1cb338acf108db924874f6c2ec6972a41adf3232`.
+- Artifact: `MK25S-FYSETC-F6-FIRMWARE` (ID `18293264528`), SHA-256 `88b8daeaf32516ff3000110ddb44e21006ac6a66eca2dbee3d5b9b8bdaf46d7b`; expiry 2027-03-31.
+- CI verifies compilation and artifact creation only. It does not validate physical pin routing, jumper states, motor directions, thermistor accuracy, fan/bed electrical interaction, LCD/SD wiring or calibration behavior.
