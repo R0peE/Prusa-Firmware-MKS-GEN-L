@@ -2000,8 +2000,15 @@ void disable_heater()
       WRITE(HEATER_0_PIN,LOW);
 #endif
 #if defined(HEATER_BED_PIN) && HEATER_BED_PIN > -1
-      // TODO: this doesn't take immediate effect!
       bedPWMDisabled = 0;
+#endif
+#if defined(OLD_BED_HEATER) && defined(HEATER_BED_PIN) && HEATER_BED_PIN > -1
+      // OLD_BED_HEATER drives the bed through soft_pwm_core(). Clear its
+      // requested duty and force the GPIO low now; the ISR's cached duty is
+      // refreshed from soft_pwm_bed at the next PWM-cycle boundary and cannot
+      // reassert the output once this zero duty has been published.
+      soft_pwm_bed = 0;
+      WRITE(HEATER_BED_PIN, LOW);
 #endif
   }
 }
