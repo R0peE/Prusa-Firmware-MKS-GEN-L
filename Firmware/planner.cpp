@@ -579,7 +579,7 @@ void check_axes_activity()
 #endif
 }
 
-volatile bool planner_aborted = false;
+bool planner_aborted = false;
 
 #ifdef PLANNER_DIAGNOSTICS
 static inline void planner_update_queue_min_counter()
