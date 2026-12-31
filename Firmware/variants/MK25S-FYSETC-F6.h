@@ -180,7 +180,7 @@
 #endif
 #define SUPERPINDA_SUPPORT
 #define PINDA_MINTEMP 30 //The miniRAMBo thermistor readings below 30°C aren't very accurate
-#define PINDA_TEMP_COMP //Used to enable SuperPINDA toggle menu/function
+// PINDA_TEMP_COMP intentionally not defined: this target has no PINDA thermistor,
 
 // Maxtemps
 #if defined(E3D_PT100_EXTRUDER_WITH_AMP) || defined(E3D_PT100_EXTRUDER_NO_AMP)
