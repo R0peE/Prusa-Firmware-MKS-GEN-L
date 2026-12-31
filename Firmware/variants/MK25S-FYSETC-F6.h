@@ -29,7 +29,7 @@
 #define HEATBED_V2
 #define STEEL_SHEET
 //#define TACH0PULLUP
-#define OLD_BED_HEATER
+#define OLD_BED_HEATER // Required: this target's bed output is driven by the dedicated software-PWM path in temperature.cpp
 
 // Uncomment the below for the E3D PT100 temperature sensor (with or without PT100 Amplifier)
 //#define E3D_PT100_EXTRUDER_WITH_AMP
