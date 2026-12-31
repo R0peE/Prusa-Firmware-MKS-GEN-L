@@ -2057,9 +2057,9 @@ float __attribute__((noinline)) get_feedrate_mm_s(const float feedrate_mm_min) {
 }
 
 #ifdef TMC2130
-bool homeaxis(uint8_t axis, uint8_t cnt, uint8_t* pstep)
+void homeaxis(uint8_t axis, uint8_t cnt, uint8_t* pstep)
 #else
-bool homeaxis(uint8_t axis, uint8_t cnt)
+void homeaxis(uint8_t axis, uint8_t cnt)
 #endif //TMC2130
 {
 	bool endstops_enabled  = enable_endstops(true); //RP: endstops should be allways enabled durring homing
@@ -2086,13 +2086,6 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
         destination[axis] = -3.f * axis_home_dir;
         plan_buffer_line_destinationXYZE(feedrate_mm_s);
         st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
         // Move away from the possible collision with opposite endstop with the collision detection disabled.
         endstops_hit_on_purpose();
         enable_endstops(false);
@@ -2101,25 +2094,11 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
         destination[axis] = 1. * axis_home_dir;
         plan_buffer_line_destinationXYZE(feedrate_mm_s);
         st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
         // Now continue to move up to the left end stop with the collision detection enabled.
         enable_endstops(true);
         destination[axis] = 1.1 * axis_home_dir * max_length(axis);
         plan_buffer_line_destinationXYZE(feedrate_mm_s);
         st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
 		for (uint8_t i = 0; i < cnt; i++)
 		{
 			// Move away from the collision to a known distance from the left end stop with the collision detection disabled.
@@ -2130,13 +2109,6 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
 			destination[axis] = -10.f * axis_home_dir;
 			plan_buffer_line_destinationXYZE(feedrate_mm_s);
 			st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
 			endstops_hit_on_purpose();
 			// Now move left up to the collision, this time with a repeatable velocity.
 			enable_endstops(true);
@@ -2149,13 +2121,6 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
 #endif //TMC2130
 			plan_buffer_line_destinationXYZE(feedrate_mm_s);
 			st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
 #ifdef TMC2130
 			uint16_t mscnt = tmc2130_rd_MSCNT(axis);
 			if (pstep) pstep[i] = mscnt >> 4;
@@ -2180,6 +2145,7 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
 #endif //TMC2130
 
         axis_is_at_home(axis);
+        axis_known_position[axis] = true;
         // Move from minimum
 #ifdef TMC2130
         float dist = - axis_home_dir * 0.01f * tmc2130_home_fsteps[axis];
@@ -2192,14 +2158,6 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
         destination[axis] = current_position[axis];
         plan_buffer_line_destinationXYZE(0.5f*feedrate_mm_s);
         st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
-        axis_known_position[axis] = true;
 
    		feedrate = 0.0;
     }
@@ -2216,13 +2174,6 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
         float feedrate_mm_s = get_feedrate_mm_s(feedrate);
         plan_buffer_line_destinationXYZE(feedrate_mm_s);
         st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
 #ifdef TMC2130
         check_Z_crash();
 #endif //TMC2130
@@ -2231,25 +2182,11 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
         destination[axis] = -home_retract_mm(axis) * axis_home_dir;
         plan_buffer_line_destinationXYZE(feedrate_mm_s);
         st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
         destination[axis] = 2*home_retract_mm(axis) * axis_home_dir;
         feedrate = homing_feedrate[axis] / 2;
         feedrate_mm_s = get_feedrate_mm_s(feedrate);
         plan_buffer_line_destinationXYZE(feedrate_mm_s);
         st_synchronize();
-#ifndef TMC2130
-        if (planner_aborted) {
-            axis_known_position[axis] = false;
-            enable_endstops(endstops_enabled);
-            return false;
-        }
-#endif // !TMC2130
 #ifdef TMC2130
         check_Z_crash();
 #endif //TMC2130
@@ -2263,7 +2200,6 @@ bool homeaxis(uint8_t axis, uint8_t cnt)
 #endif
     }
     enable_endstops(endstops_enabled);
-    return true;
 }
 
 /**/
@@ -2656,6 +2592,8 @@ static void gcode_G80()
     if (planner_aborted)
         return;
 
+    mesh_bed_leveling_flag = true;
+
     // Firstly check if we know where we are
     if (!(axis_known_position[X_AXIS] && axis_known_position[Y_AXIS] && axis_known_position[Z_AXIS])) {
         // We don't know where we are! HOME!
@@ -2665,10 +2603,6 @@ static void gcode_G80()
         enquecommand_front_P(G28W);
         return;
     }
-
-    // Only mark mesh leveling active once the required homing is complete.
-    // If the queued G28 is interrupted, the global flag must not remain set.
-    mesh_bed_leveling_flag = true;
 
 #if !defined(PINDA_THERMISTOR) && !defined(DISABLE_PINDA_TEMP_COMPENSATION)
     static bool run = false; // thermistor-less PINDA temperature compensation is running
@@ -2794,12 +2728,6 @@ static void gcode_G80()
         st_synchronize();
         if (planner_aborted)
         {
-            // A stop/abort may interrupt G80 while endstop-move settings and
-            // the mesh-leveling activity flag are still active. Restore the
-            // runtime state before returning to the main loop.
-            clean_up_after_endstop_move(l_feedmultiply);
-            mesh_bed_leveling_flag = false;
-            KEEPALIVE_STATE(NOT_BUSY);
             custom_message_type = custom_message_type_old;
             custom_message_state = custom_message_state_old;
             return;
