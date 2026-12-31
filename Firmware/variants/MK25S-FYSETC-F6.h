@@ -458,6 +458,7 @@
 #else
 #define TEMP_SENSOR_BED 1
 #endif
+#define TEMP_SENSOR_PINDA 0 // SuperPINDA has no thermistor output on this target.
 
 #define STACK_GUARD_TEST_VALUE 0xA2A2
 #define STACK_GUARD_MARGIN     32
