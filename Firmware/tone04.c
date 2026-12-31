@@ -18,9 +18,6 @@ void timer4_init(void)
 	WRITE(BEEPER, LOW);
 	SET_OUTPUT(BEEPER);
 
-	// Start the hotend fan output inactive; thermal management will enable it
-	// when the configured temperature threshold is reached (or on a fault).
-	WRITE(EXTRUDER_0_AUTO_FAN_PIN, LOW);
 	SET_OUTPUT(EXTRUDER_0_AUTO_FAN_PIN);
 
 	// Set timer mode 9 (PWM,Phase and Frequency Correct)
