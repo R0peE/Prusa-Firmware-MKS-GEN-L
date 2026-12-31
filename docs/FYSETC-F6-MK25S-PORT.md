@@ -184,3 +184,44 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 - Artifact: `MK25S-FYSETC-F6-FIRMWARE` (8,460,350 bytes), containing the generated HEX files and multilingual release ZIP.
 - Artifact SHA-256: `562d1b47c1a27926ab6921774ed7fe2afe3fc504ae5d60268d2c59f15eb8ac1c`.
 - Artifact is available from the Actions run page: https://github.com/R0peE/Prusa-Firmware-MKS-GEN-L/actions/runs/52875129732
+
+## Homing, endstop and XYZ-calibration audit
+
+Source-reviewed on the feature branch; no hardware motion has been performed.
+
+### Normal homing
+
+- The shared configuration sets all three axes to home toward MIN (X_HOME_DIR, Y_HOME_DIR and Z_HOME_DIR are all -1).
+- Non-TMC X/Y homing uses the physical MIN inputs. It performs an initial move away from the stop, a long endstop-seeking move, then a repeatable bump move. The default bump count is one. The final coordinate offset is the existing Prusa 0.64 mm non-TMC backoff.
+- Z homing moves toward the bed, retracts by the configured homing retract distance, then makes a slower second approach. It uses the Z_MIN input, which is also the SuperPINDA signal on this target.
+- With mesh bed leveling enabled, G28 raises Z, homes X/Y, moves to the configured first mesh reference point, and then homes Z. This preserves the Prusa safe-probe sequence.
+- No TMC2130 DIAG, StallGuard, UART or SPI signal is used by these paths in this target.
+
+### Endstop polarity and Z-specific differences
+
+- Global ENDSTOPPULLUPS is enabled. The F6 variant selects X/Y inversion 0 and Z inversion 1.
+- The Z input polarity is shared by normal stepper endstop sampling, the LCD endstop diagnostic/self-test, and the direct XYZ calibration probe callback. In xyzcal.cpp, _PINDA is derived from READ(Z_MIN_PIN) != Z_MIN_ENDSTOP_INVERTING; therefore a wrong Z inversion would break both Z homing and SuperPINDA-based XYZ calibration.
+- Compared with the stock MK25S-RAMBo13a reference, the F6 target intentionally differs in both Z_MIN_ENDSTOP_INVERTING (1 rather than 0) and INVERT_Z_DIR (1 rather than 0). These values are not to be normalized to the RAMBo defaults: they are board/wiring-specific and must be confirmed on the assembled F6 printer.
+- Expected logic with the current configuration: X/Y normally-closed switches should report open when idle and triggered when actuated; the SuperPINDA should report open away from the bed and triggered when brought close to the steel sheet. Confirm this with M119 before any homing or calibration motion.
+
+### Direct-step XYZ calibration
+
+- NEW_XYZCAL uses sm4.cpp to generate its own step pulses while the normal stepper interrupt is disabled. This is separate from the ordinary planner/stepper movement path.
+- The F6-specific direct-step port mapping in sm4.cpp matches the F6 header: X/Y/Z direction on PF1/PF7/PL1 and step on PF0/PF6/PL6. The code applies the same INVERT_X_DIR, INVERT_Y_DIR, INVERT_Z_DIR and INVERT_E0_DIR values when setting direction bits, so the F6 Z direction inversion is honored by both normal motion and XYZ calibration.
+- The calibration search uses the Z_MIN/SuperPINDA input as its stop callback. No separate probe pin or TMC diagnostic input is assumed.
+
+### Self-test behavior
+
+- In the non-TMC build, the LCD self-test checks X, Y and Z by moving the relevant axis in small increments toward MIN and polling all three MIN input states. It distinguishes a missing expected endstop from an unexpected other-axis trigger.
+- The self-test's Z phase starts from the bed reference location, raises Z for clearance, and then performs its Z-axis check. The same Z polarity macro is used by the self-test and the calibration code.
+
+### Hardware bring-up gate
+
+Before running G28, the self-test, or XYZ calibration:
+
+1. With motors disabled and heaters off, issue M119. Confirm X/Y report open and Z reports open with the probe away from the steel sheet.
+2. Manually actuate each X/Y switch and bring the SuperPINDA close to a steel target. Confirm only the corresponding input changes to triggered. Release/move away and confirm it returns to open.
+3. With the toolhead clear of the bed and the printer mechanically supported as appropriate, test each motor direction using a very short, slow jog: positive X right, positive Y toward the rear, positive Z away from the bed. Stop immediately if any axis moves the opposite way.
+4. Only after those checks pass, perform controlled homing with a hand on power and clear access to stop motion. Then verify probe repeatability before running XYZ calibration.
+
+These are required physical checks, not compile-time assertions. The current successful CI build does not prove endstop polarity, motor direction, probe behavior or calibration repeatability.
