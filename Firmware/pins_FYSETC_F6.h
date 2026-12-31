@@ -103,3 +103,6 @@
 #define WATCHDOG_SOFT_RESET_VALUE WDTO_2S
 
 #define TEMP_TIM 5
+// Timer 5 channel C is OC5C/D44, also used as the part-cooling fan GPIO.
+// Keep the compare output disconnected while Timer 5 runs the temperature ISR.
+#define TEMP_TIM_DISABLE_COMC
