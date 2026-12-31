@@ -11,7 +11,7 @@
 extern "C" {
 #endif //defined(__cplusplus)
 
-///! Initializes TIMER0 for fast PWM mode-driven bed heating
+///! Initializes stock OC0B bed PWM, or disables that path for OLD_BED_HEATER boards
 extern void timer0_init(void);
 
 ///! Initializes TIMER2 for time keeping and temperature interrupt
