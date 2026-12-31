@@ -50,5 +50,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MK25S-FYSETC-F6-ENGLISH
-          path: build/*.hex
+          path: |
+            build/*.hex
+            build/release/*.zip
           if-no-files-found: error
