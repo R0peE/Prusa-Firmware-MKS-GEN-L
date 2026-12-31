@@ -371,7 +371,7 @@ static void wait_for_heater(long codenum, uint8_t extruder);
 static void gcode_G28(bool home_x_axis, bool home_y_axis, bool home_z_axis);
 static void gcode_M105();
 
-#ifndef PINDA_THERMISTOR
+#if !defined(PINDA_THERMISTOR) && !defined(DISABLE_PINDA_TEMP_COMPENSATION)
 static void temp_compensation_start();
 static void temp_compensation_apply();
 #endif
@@ -2604,7 +2604,7 @@ static void gcode_G80()
         return;
     }
 
-#ifndef PINDA_THERMISTOR
+#if !defined(PINDA_THERMISTOR) && !defined(DISABLE_PINDA_TEMP_COMPENSATION)
     static bool run = false; // thermistor-less PINDA temperature compensation is running
     if (run == false && eeprom_read_byte((uint8_t *)EEPROM_TEMP_CAL_ACTIVE) && calibration_status_pinda() == true && target_temperature_bed >= 50)
     {
@@ -2817,7 +2817,7 @@ static void gcode_G80()
 
     clean_up_after_endstop_move(l_feedmultiply);
 
-#ifndef PINDA_THERMISTOR
+#if !defined(PINDA_THERMISTOR) && !defined(DISABLE_PINDA_TEMP_COMPENSATION)
     if(eeprom_read_byte((uint8_t *)EEPROM_TEMP_CAL_ACTIVE) && calibration_status_pinda() == true) temp_compensation_apply(); //apply PINDA temperature compensation
 #endif
     babystep_apply(); // Apply Z height correction aka baby stepping before mesh bed leveing gets activated.
@@ -9713,7 +9713,7 @@ void bed_analysis(float x_dimension, float y_dimension, int x_points_num, int y_
 }
 #endif //HEATBED_ANALYSIS
 
-#ifndef PINDA_THERMISTOR
+#if !defined(PINDA_THERMISTOR) && !defined(DISABLE_PINDA_TEMP_COMPENSATION)
 static void temp_compensation_start() {
 	custom_message_type = CustomMsg::TempCompPreheat;
 	custom_message_state = PINDA_HEAT_T + 1;
