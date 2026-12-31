@@ -91,7 +91,7 @@
 
 //Community language support
 /*MKS*/
-#if (MOTHERBOARD != BOARD_MKS_GEN_L) && (MOTHERBOARD != BOARD_FYSETC_F6)
+#if (MOTHERBOARD != BOARD_MKS_GEN_L) || (MOTHERBOARD != BOARD_FYSETC_F6)
     #define COMMUNITY_LANG_GROUP 1
 #else
     #define COMMUNITY_LANG_GROUP 0
