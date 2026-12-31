@@ -256,3 +256,7 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 - No TMC2130-only prerequisite was found in the wizard's standard self-test -> XYZ -> Z -> first-layer flow. The non-TMC branches are present and are selected by the target's compile configuration.
 - The 7x7 mesh, probe offsets and core calibration dimensions match the stock MK25S RAMBo13a variant.
 - Remaining high-risk checks are physical: verify all MIN/probe signal states, top Z alignment, positive motor directions, SuperPINDA trigger repeatability, and filament sensor behavior before allowing the wizard to proceed beyond self-test.
+
+### Follow-up correction: SuperPINDA menu flag is not the bed-compensation gate
+
+A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime interpretation is inside has_temperature_compensation(), which is compiled only under PINDA_THERMISTOR. This F6 target does not define PINDA_THERMISTOR. The LCD SuperPINDA menu still reads/writes the EEPROM flag because PINDA_TEMP_COMP is defined, but the no-thermistor G80 compensation path is gated by EEPROM_TEMP_CAL_ACTIVE and calibration_status_pinda(), not by EEPROM_PINDA_TEMP_COMPENSATION. Therefore the visible SuperPINDA toggle must not be assumed to enable/disable the no-thermistor bed-temperature compensation path. Treat this as a UI/configuration inconsistency to resolve before release; do not change the legacy compensation algorithm or EEPROM semantics without checking the upstream MK25S intent and migration behavior.
