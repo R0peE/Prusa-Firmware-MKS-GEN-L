@@ -8,7 +8,7 @@
 
 //ADC configuration
 /*MKS*/
-#if (MOTHERBOARD != BOARD_MKS_GEN_L) && (MOTHERBOARD != BOARD_FYSETC_F6)
+#if (MOTHERBOARD != BOARD_MKS_GEN_L) || (MOTHERBOARD != BOARD_FYSETC_F6)
     #if defined(FILAMENT_SENSOR) && (FILAMENT_SENSOR_TYPE == FSENSOR_IR_ANALOG)
     #define ADC_CHAN_MSK      0b0000001101011111 //used AD channels bit mask (0,1,2,3,4,6,8,9)
     #define ADC_DIDR_MSK      0b0000001001011111 //AD channels DIDR mask (1 ~ disabled digital input)
