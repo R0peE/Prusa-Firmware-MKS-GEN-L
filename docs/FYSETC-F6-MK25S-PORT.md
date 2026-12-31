@@ -33,11 +33,11 @@ The BTT-style TMC2209 V1.3 modules expose MS1 and MS2 for standalone STEP/DIR mi
 | MS2 | MS1 | STEP input resolution |
 |---|---|---:|
 | GND | GND | 8 |
-| GND | VIO | 2 |
-| VIO | GND | 4 |
+| GND | VIO | 32 |
+| VIO | GND | 64 |
 | VIO | VIO | 16 |
 
-**Important revision correction:** do not reuse the TMC2209 V1.2 table for V1.3. BTT documents 2/4/8/16 input microsteps for V1.3; its V1.2 material has a different published table. Internal interpolation is separate from the external STEP input resolution. The firmware's steps/mm and the F6 socket jumper routing must match the actual selected input resolution.
+**Important revision correction:** for the BTT TMC2209 V1.3 carrier, the standalone MS-pin choices are 1/8, 1/32, 1/64 and 1/16—not 1/2 and 1/4. The desired 1/16 external STEP resolution is selected with both MS1 and MS2 high (VIO). Internal interpolation is separate from the external STEP input resolution. The firmware's steps/mm and the F6 socket jumper routing must match the actual selected input resolution.
 
 For BTT TMC2209 V1.2, BTT documents current adjustment through VREF in standalone mode. Do not use a generic VREF value: set current for the actual motor, carrier sense-resistor value/revision, cooling and application. The V1.2 documentation formula is revision-specific; verify the exact carrier revision and sense resistors before using it. The V1.3 family has different published current specifications and layout details.
 
