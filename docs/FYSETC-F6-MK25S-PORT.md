@@ -334,3 +334,20 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - This binary fan mode is sufficient for the F6 configuration: EXTRUDER_AUTO_FAN_SPEED is 255, the automatic control switches the fan fully on above 50 degrees C (and on when a temperature error forces cooling), and no EXTRUDER_ALTFAN_DETECT mode is enabled. A compile-time guard rejects enabling that unsupported alternate-fan mode on this target.
 - Timer4 remains the beeper/tone timer. Its OC4C output is left disconnected, so it no longer competes with the D8 bed-heater software-PWM output. The hotend fan is switched on D45 directly. D44 remains the part-cooling fan output.
 - CI verification after this source correction: GitHub Actions run 35, 52878902591, completed successfully. Both the English build and all selected language variants passed, and the MK25S-FYSETC-F6-FIRMWARE artifact was uploaded (artifact ID 18294496982, SHA-256 45f423de64f93d31574acf21d3d88e9c226665f61414aa2faff9054fd218c670). This confirms compilation only; fan/bed electrical behavior still requires bench validation.
+
+
+## Timer and shared-peripheral audit follow-up
+
+- The normal stepper pulse scheduler uses Timer 1 compare-A. Timer 2 remains the system clock/software-PWM timer. The temperature manager uses the board-selected Timer 5 compare-A in CTC mode. Timer 4 remains the tone/beeper timer.
+- The F6 hotend fan uses D45/PL4 as direct GPIO, and the part-cooling fan uses D44/PL5 through the existing software-PWM path. Both pins are also ATmega2560 Timer 5 output-compare pins (OC5B and OC5C respectively). The firmware must keep those hardware compare outputs disconnected while using the pins as GPIO.
+- The temperature timer already disconnects Timer 5 compare channels A and B. The F6 board header now defines TEMP_TIM_DISABLE_COMC, and temperature.cpp conditionally disconnects channel C as well. This is target-specific so boards that use their timer's channel C for another purpose retain their existing behavior.
+- The legacy Timer 5 prescaler change in st_current_init() is guarded by MOTOR_CURRENT_PWM_XY_PIN. The F6 variant no longer defines that interface, so the legacy current-control path does not alter Timer 5 configuration on this target.
+- Timer 4's OC4C/D8 bed-heater conflict is handled separately by EXTRUDER_AUTO_FAN_USE_GPIO, documented above. Timer 4 remains available for beeper timing without driving the bed output.
+- This is a source-level resource audit, not a scope/logic-analyzer measurement. Verify D44 fan switching, D45 hotend-fan switching, D8 bed PWM and beeper operation independently on the assembled board.
+
+### SD, SPI and kill-input startup paths
+
+- Sd2Card::init() configures the ATmega2560 hardware SPI pins (D50/MISO, D51/MOSI, D52/SCK) and D53 chip select directly through the SdFat SPI implementation. The setup() call to the separate shared spi_init() is intentionally skipped for both MKS GEN L and F6; the SD initialization path does not rely on that call.
+- D53 is also the ATmega2560 hardware SS pin and is explicitly configured as an output by the SD driver, as required for master SPI mode. D49 card detect is configured as an input with pull-up by ultralcd_init(); current shared logic treats insertion as active-low because SDCARDDETECTINVERTED is undefined.
+- setup_killpin() is called from setup() and configures D41 as input with pull-up. The main inactivity loop polls it and invokes the kill path after a sustained active-low reading; it is not an interrupt-driven emergency stop.
+- The code paths are internally consistent. Actual F6 socket routing, card-detect switch polarity, LCD kill-button wiring and SD power/level circuitry remain hardware checks.
