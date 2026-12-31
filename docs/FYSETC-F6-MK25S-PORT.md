@@ -160,3 +160,11 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 
 - Kept `OLD_BED_HEATER` for the F6 variant. In the current firmware, the only `HEATER_BED_PIN` write path in `temperature.cpp`'s normal software-PWM loop is guarded by this macro. Removing it would leave the MK52 bed output without its PWM switching path. The variant now documents this dependency inline.
 - The F6 bed output remains mapped to D8 / PH5 and the bed thermistor to ADC15 / A15. This is a firmware-path audit, not a loaded-heater test; do not energize the bed until thermistor readings and heater switching have been verified on the assembled printer.
+
+
+## Multilingual build verification
+
+- GitHub Actions run 20 completed successfully for commit `55efad0d`: both the English firmware target and `MK25S-FYSETC-F6-All-Languages` built successfully.
+- The all-languages target includes the configured main and community language catalogs, including Hungarian (HU). It also produces the release ZIP containing the generated language HEX files.
+- The workflow uploads the generated `build/*.hex` files and `build/release/*.zip` together. The artifact label has been updated to `MK25S-FYSETC-F6-FIRMWARE` to reflect that it contains the language builds as well as English.
+- Successful multilingual build is still compile/package verification only; it does not establish hardware safety or functional calibration.
