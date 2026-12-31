@@ -3871,42 +3871,22 @@ void lcd_wizard(WizState state)
 		case S::Selftest:
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_WIZARD_SELFTEST));
 			wizard_event = lcd_selftest();
-            if (planner_aborted) {
-                // Operator interrupted a motion test. Keep the wizard step pending.
-                state = S::Restore;
-                end = true;
-            } else {
-                state = (wizard_event ? S::Restore : S::Failed);
-            }
+			state = (wizard_event ? S::Restore : S::Failed);
 			break;
 		case S::Xyz:
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_WIZARD_XYZ_CAL));
 			wizard_event = gcode_M45(false, 0);
-            if (planner_aborted) {
-                // Do not convert an interrupted calibration into a setup failure.
-                state = S::Restore;
-                end = true;
-            } else {
-                state = (wizard_event ? S::Restore : S::Failed);
-            }
+			state = (wizard_event ? S::Restore : S::Failed);
 			break;
 		case S::Z:
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_REMOVE_SHIPPING_HELPERS));
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_REMOVE_TEST_PRINT));
 			lcd_show_fullscreen_message_and_wait_P(_T(MSG_WIZARD_Z_CAL));
 			wizard_event = gcode_M45(true, 0);
-            if (planner_aborted) {
-                state = S::Restore;
-                end = true;
-            } else if (!wizard_event) {
+			if (!wizard_event) {
 				state = S::Failed;
 			} else {
 				raise_z_above(MIN_Z_FOR_SWAP);
-                if (planner_aborted) {
-                    state = S::Restore;
-                    end = true;
-                    break;
-                }
 				if(!MMU2::mmu2.Enabled()) {
 					//current filament needs to be unloaded and then new filament should be loaded
 					//start to preheat nozzle for unloading remaining PLA filament
@@ -6190,24 +6170,17 @@ bool lcd_selftest()
 		//current_position[X_AXIS] += 0;
 		current_position[Y_AXIS] += 4;
 #endif //TMC2130
-        if (!planner_aborted) raise_z(10);
-        if (planner_aborted) _result = false;
-        if (_result) {
-            set_destination_to_current();
-		    _progress = lcd_selftest_screen(TestScreen::AxisZ, _progress, 3, true, 1500);
+		raise_z(10);
+        set_destination_to_current();
+		_progress = lcd_selftest_screen(TestScreen::AxisZ, _progress, 3, true, 1500);
 #ifdef TMC2130
-		    _result = homeaxis(Z_AXIS); //In case of failure, the code gets stuck in this function.
+		homeaxis(Z_AXIS); //In case of failure, the code gets stuck in this function.
 #else
-            _result = lcd_selfcheck_axis(Z_AXIS, Z_MAX_POS);
+        _result = lcd_selfcheck_axis(Z_AXIS, Z_MAX_POS);
 #endif //TMC2130
-            if (planner_aborted) _result = false;
 
-            //raise Z to not damage the bed during and hotend testing
-            if (_result) {
-                raise_z(20);
-                if (planner_aborted) _result = false;
-            }
-        }
+		//raise Z to not damage the bed during and hotend testing
+		raise_z(20);
 	}
 
 #ifdef TMC2130
@@ -6266,33 +6239,6 @@ bool lcd_selftest()
         }
     }
 #endif //FILAMENT_SENSOR
-    // Do not report a normal self-test failure or mark any axis homed after an
-    // interrupted motion test. Rebuild the planner from physical positions.
-    if (planner_aborted) {
-        current_position[X_AXIS] = st_get_position_mm(X_AXIS);
-        current_position[Y_AXIS] = st_get_position_mm(Y_AXIS);
-        current_position[Z_AXIS] = st_get_position_mm(Z_AXIS);
-#ifdef MESH_BED_LEVELING
-        mbl.active = 0;
-#endif
-        world2machine_initialize();
-        world2machine_update_current();
-        plan_set_position_curposXYZE();
-        axis_known_position[X_AXIS] = false;
-        axis_known_position[Y_AXIS] = false;
-        axis_known_position[Z_AXIS] = false;
-        endstops_hit_on_purpose();
-        homing_flag = false;
-        lcd_reset_alert_level();
-        // Keep the motors energized after an interrupted motion test.
-        lcd_update_enable(true);
-#ifdef TMC2130
-        FORCE_HIGH_POWER_END;
-#endif // TMC2130
-        FORCE_BL_ON_END;
-        return false;
-    }
-
 	if (_result)
 	{
 		_progress = lcd_selftest_screen(TestScreen::AllCorrect, _progress, 3, true, 5000); //all correct
@@ -6452,7 +6398,6 @@ static bool lcd_selfcheck_axis_sg(uint8_t axis) {
 #ifndef TMC2130
 static bool lcd_selfcheck_axis(int _axis, int _travel)
 {
-    if (planner_aborted) return false;
 	bool _stepdone = false;
 	bool _stepresult = false;
 	uint8_t _progress = 0;
@@ -6467,13 +6412,10 @@ static bool lcd_selfcheck_axis(int _axis, int _travel)
 	}
 
 	do {
-        if (planner_aborted) return false;
 		current_position[_axis] = current_position[_axis] - 1;
 
 		plan_buffer_line_curposXYZE(manual_feedrate[0] / 60);
 		st_synchronize();
-        // An aborted sweep has no trustworthy simulated home position.
-        if (planner_aborted) return false;
 		if ((READ(X_MIN_PIN) ^ (bool)X_MIN_ENDSTOP_INVERTING) ||
 			(READ(Y_MIN_PIN) ^ (bool)Y_MIN_ENDSTOP_INVERTING) ||
 			(READ(Z_MIN_PIN) ^ (bool)Z_MIN_ENDSTOP_INVERTING))
@@ -6511,13 +6453,11 @@ static bool lcd_selfcheck_axis(int _axis, int _travel)
 
 		manage_heater();
 		manage_inactivity(true);
-        if (planner_aborted) return false;
 
 		(_travel_done <= _travel) ? _travel_done++ : _stepdone = true;
 
 	} while (!_stepdone);
 
-    if (planner_aborted) return false;
 	if (!_stepresult)
 	{
 		const char *_error_1;
@@ -6549,7 +6489,6 @@ static bool lcd_selfcheck_axis(int _axis, int _travel)
 
 static bool lcd_selfcheck_pulleys(int axis)
 {
-    if (planner_aborted) return false;
 #ifdef MOTOR_CURRENT_PWM_XY_PIN
 	float tmp_motor_loud[3] = DEFAULT_PWM_MOTOR_CURRENT_LOUD;
 	float tmp_motor[3] = DEFAULT_PWM_MOTOR_CURRENT;
@@ -6561,7 +6500,6 @@ static bool lcd_selfcheck_pulleys(int axis)
 	unsigned long timeout_counter;
 	refresh_cmd_timeout();
 	manage_inactivity(true);
-    if (planner_aborted) return false;
 
 	if (axis == 0) move = 50; //X_AXIS
 	else move = 50; //Y_AXIS
@@ -6571,7 +6509,6 @@ static bool lcd_selfcheck_pulleys(int axis)
 	current_position[axis] += 2;
 	plan_buffer_line_curposXYZE(manual_feedrate[0] / 60);
 	for (i = 0; i < 5; i++) {
-        if (planner_aborted) return false;
 		refresh_cmd_timeout();
 		current_position[axis] = current_position[axis] + move;
 #ifdef MOTOR_CURRENT_PWM_XY_PIN
@@ -6583,11 +6520,9 @@ static bool lcd_selfcheck_pulleys(int axis)
 		if (SilentModeMenu != SILENT_MODE_OFF) st_current_set(0, tmp_motor[0]); //restore normal operation current
 		else st_current_set(0, tmp_motor_loud[0]); //restore loud-mode current
 #endif
-        if (planner_aborted) return false;
 		current_position[axis] = current_position[axis] - move;
 		plan_buffer_line_curposXYZE(50);
 		st_synchronize();
-        if (planner_aborted) return false;
 		if (((READ(X_MIN_PIN) ^ X_MIN_ENDSTOP_INVERTING) == 1) ||
 			((READ(Y_MIN_PIN) ^ Y_MIN_ENDSTOP_INVERTING) == 1)) {
 			lcd_selftest_error(TestError::Pulley, (axis == 0) ? "X" : "Y", "");
@@ -6605,7 +6540,6 @@ static bool lcd_selfcheck_pulleys(int axis)
 				current_position[axis] += 10;
 				plan_buffer_line_curposXYZE(manual_feedrate[0] / 60);
 				st_synchronize();
-                if (planner_aborted) return false;
 				return(true);
 			}
 			else {
@@ -6617,7 +6551,6 @@ static bool lcd_selfcheck_pulleys(int axis)
 			current_position[axis] -= 1;
 			plan_buffer_line_curposXYZE(manual_feedrate[0] / 60);
 			st_synchronize();
-            if (planner_aborted) return false;
 			if (_millis() > timeout_counter) {
 				lcd_selftest_error(TestError::Pulley, (axis == 0) ? "X" : "Y", "");
 				return(false);
@@ -6631,7 +6564,6 @@ static bool lcd_selfcheck_pulleys(int axis)
 
 static bool lcd_selfcheck_endstops()
 {
-    if (planner_aborted) return false;
 	bool _result = true;
 
 	if (
@@ -6649,7 +6581,6 @@ static bool lcd_selfcheck_endstops()
 	}
 	plan_buffer_line_curposXYZE(manual_feedrate[0] / 60);
 	st_synchronize();
-    if (planner_aborted) return false;
 
 	if (
 	#ifndef TMC2130
