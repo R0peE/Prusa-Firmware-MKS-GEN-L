@@ -168,3 +168,11 @@ These changes are source-reviewed only; verify fan connector labels and the idle
 - The all-languages target includes the configured main and community language catalogs, including Hungarian (HU). It also produces the release ZIP containing the generated language HEX files.
 - The workflow uploads the generated `build/*.hex` files and `build/release/*.zip` together. The artifact label has been updated to `MK25S-FYSETC-F6-FIRMWARE` to reflect that it contains the language builds as well as English.
 - Successful multilingual build is still compile/package verification only; it does not establish hardware safety or functional calibration.
+
+
+## Heater and thermistor configuration cross-check
+
+- The F6 variant retains the stock MK25S thermistor selections: hotend `TEMP_SENSOR_0=5`, bed `TEMP_SENSOR_BED=1`; these match the repository's `MK25S-RAMBo13a` reference variant.
+- The configured safety limits also match the MK25S reference: hotend maximum 305°C for the standard thermistor configuration and bed maximum 125°C.
+- The F6-specific analog routing is hotend ADC12 / A12 and bed ADC15 / A15. This agrees with the F6 pin map and the ADC mask fixed above.
+- These are configuration-level comparisons only. Validate displayed room-temperature readings against an independent thermometer before enabling either heater, then test each heater separately under supervision.
