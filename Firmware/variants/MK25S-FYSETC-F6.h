@@ -179,6 +179,7 @@
 #error "Check maximal allowed value @ ShortTimer (see BED_MINTEMP_DELAY definition)"
 #endif
 #define SUPERPINDA_SUPPORT
+#define DISABLE_PINDA_TEMP_COMPENSATION // SuperPINDA has internal compensation; ignore legacy EEPROM bed-temperature offsets.
 #define PINDA_MINTEMP 30 //The miniRAMBo thermistor readings below 30°C aren't very accurate
 // PINDA_TEMP_COMP is intentionally undefined: this target has no PINDA thermistor.
 
