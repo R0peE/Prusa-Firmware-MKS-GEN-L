@@ -48,7 +48,7 @@ References: [BTT TMC2209 V1.3 documentation](https://global.bttwiki.com/TMC2209.
 ## Items requiring schematic-level verification
 
 1. Confirm all F6 V1.4 stepper socket jumper routes and microstep-select pins. FYSETC's documentation distinguishes A4988/DRV8825-style jumper setup from standalone TMC2208 setup; TMC2209 carrier compatibility must be verified separately. The firmware should not assume the MS1/MS2 pin macros are correct simply because they exist in the old header.
-2. Confirm the F6 V1.4 fan MOSFET outputs, connector labels, PWM capability and any tachometer input routing. Do not enable fan RPM checks until the tach input and interrupt capability are proven.
+2. Confirm the F6 V1.4 fan MOSFET outputs, connector labels, PWM capability, the JP17/JP18/JP15 supply-selector positions and actual voltage at FAN0/FAN1. Do not enable fan RPM checks until the tach input and interrupt capability are proven.
 3. Confirm the LCD EXP1/EXP2 connector orientation and signal mapping against the original MK2.5S LCD.
 4. Confirm the exact heater, thermistor and SuperPINDA inputs against the V1.4 schematic, including ADC channel masks and the legacy `OLD_BED_HEATER` path.
 5. Confirm the board's motor-current PWM circuitry and pins. The old F6 pin header does not define the RAMBo `MOTOR_CURRENT_PWM_*_PIN` outputs, so the variant's PWM current defaults alone do not provide firmware current control. Keep the new target's motor current hardware-adjusted on each standalone driver module unless the F6 V1.4 schematic proves a supported control path.
@@ -306,8 +306,9 @@ Source review only. The wizard and calibration functions are shared Prusa firmwa
 
 ### Cooling and driver-current implications
 
-- The F6 target has no configured controller-fan output (CONTROLLERFAN_PIN is -1). FAN0/D44 is the part-cooling output and FAN1/D45 is assigned to the hotend's automatic cooling fan; neither is configured as an automatic stepper-driver cooling fan.
-- Z_AXIS_ALWAYS_ON is enabled, so the Z drivers are deliberately kept enabled. The firmware does not control standalone driver current and cannot reduce it during idle or power-panic handling. TMC2209 carrier heatsinks and adequate airflow must therefore be provided and verified as a hardware requirement. Do not repurpose the part-cooling or hotend fan outputs without a deliberate wiring and firmware change.
+- The F6 target has no configured controller-fan output (CONTROLLERFAN_PIN is -1). FAN0/D44 is the part-cooling output and FAN1/D45 is assigned to the hotend's automatic cooling fan; FAN2/D46 is currently unused.
+- The F6 V1.4 schematic gives each fan output its own supply selector: JP17 for FAN0/D44, JP18 for FAN1/D45 and JP15 for FAN2/D46. Each selects between the regulated +12V/5A rail and the board's main input rail (labelled +24V in the schematic). The MK2.5S family is a 12V system; verify the actual PSU voltage and measure each selected fan header before connecting the stock fans. Do not assume the silk-screen rail name is the voltage present in a 12V-powered build.
+- BTT specifies active cooling for the TMC2209 V1.3 carrier above 1.2 A. Z_AXIS_ALWAYS_ON is enabled, so the Z drivers are deliberately kept enabled. The firmware does not control standalone driver current and cannot reduce it during idle or power-panic handling. Carrier heatsinks and adequate airflow must therefore be provided and verified against the actual motor current. If a dedicated driver fan is required, FAN2 is available but is not configured by this port; do not repurpose the part-cooling or hotend fan outputs.
 
 ### Current conclusions
 
