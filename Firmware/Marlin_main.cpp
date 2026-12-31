@@ -1884,7 +1884,7 @@ static void clean_up_after_endstop_move(int original_feedmultiply) {
     previous_millis_cmd.start();
 }
 
-// Leave G28 in a conservative, internally consistent state after an interrupted move.
+// Leave homing and calibration in a conservative, internally consistent state after interruption.
 // The physical stepper position is authoritative; no XYZ axis remains trusted.
 static void cleanup_aborted_motion(int original_feedmultiply, bool original_endstops_state) {
     clean_up_after_endstop_move(original_feedmultiply);
