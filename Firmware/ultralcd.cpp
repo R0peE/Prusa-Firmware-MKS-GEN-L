@@ -6264,7 +6264,7 @@ bool lcd_selftest()
         endstops_hit_on_purpose();
         homing_flag = false;
         lcd_reset_alert_level();
-        enqueuecommand_P(MSG_M84);
+        enquecommand_P(MSG_M84);
         lcd_update_enable(true);
 #ifdef TMC2130
         FORCE_HIGH_POWER_END;
