@@ -4,7 +4,6 @@
 #include <avr/pgmspace.h>
 #include <math.h>
 #include "Arduino.h"
-#include "planner.h"
 
 #include "boards.h"
 #define false 0
@@ -198,7 +197,6 @@ uint16_t sm4_line_xyz_ui(uint16_t dx, uint16_t dy, uint16_t dz){
 	uint16_t y = 0;
 	uint16_t z = 0;
 	while (nd){
-        if (planner_aborted) break;
 		if (sm4_stop_cb && (*sm4_stop_cb)()) break;
 		uint8_t sm = 0; //step mask
 		if (cx <= dx){
