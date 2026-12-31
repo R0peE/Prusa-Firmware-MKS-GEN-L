@@ -484,3 +484,11 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 
 - The existing MKS GEN L MK2.5S variant also defines `OLD_BED_HEATER`. Because the Timer0 initialization and legacy bed software-PWM path are shared source, the build workflow now compiles the existing `MK25S-MKS-GEN-L` English target as a regression check in addition to the F6 English and selected-language builds.
 - A successful regression build will establish compile compatibility for that target, not physical bed-heater compatibility or full functional validation.
+
+
+## SuperPINDA compensation UI consistency
+
+- The F6 target has no `PINDA_THERMISTOR` input. The stock `has_temperature_compensation()` implementation is compiled only when `PINDA_THERMISTOR` is defined; the LCD SuperPINDA override byte is consulted only inside that function.
+- F6 previously defined `PINDA_TEMP_COMP`, which exposed the Settings → SuperPINDA toggle and its EEPROM write function despite the runtime compensation predicate being absent. That made the visible toggle ineffective and misleading on this target.
+- The F6 variant no longer defines `PINDA_TEMP_COMP`. This hides only the unsupported override UI/function for F6; it does not change the EEPROM layout, SuperPINDA Z_MIN probing, the mesh algorithm, or the separate no-thermistor temperature-calibration path.
+- The separate `EEPROM_TEMP_CAL_ACTIVE` behaviour is deliberately unchanged. Its exact intended use with this SuperPINDA/no-thermistor hardware still requires functional validation; do not treat the removed UI toggle as a control for that path.
