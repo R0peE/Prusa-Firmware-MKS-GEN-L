@@ -4253,6 +4253,7 @@ void process_commands()
         }
         break;
 
+#if !defined(DISABLE_PINDA_TEMP_COMPENSATION)
   /*!
   ### G75 - Print temperature interpolation <a href="https://reprap.org/wiki/G-code#G75:_Print_temperature_interpolation">G75: Print temperature interpolation</a>
   Show/print PINDA temperature interpolating.
@@ -4545,6 +4546,8 @@ void process_commands()
 	}
 	break;
 
+
+#endif // !defined(DISABLE_PINDA_TEMP_COMPENSATION)
 
     /*!
     ### G80 - Mesh-based Z probe <a href="https://reprap.org/wiki/G-code#G80:_Mesh-based_Z_probe">G80: Mesh-based Z probe</a>
