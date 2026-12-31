@@ -4444,7 +4444,9 @@ static void lcd_settings_menu()
     }
 
     SETTINGS_FANS_CHECK();
+#if defined(TMC2130) || defined(MOTOR_CURRENT_PWM_XY_PIN)
     SETTINGS_SILENT_MODE();
+#endif
 
     if(!farm_mode)
     {
@@ -5509,7 +5511,9 @@ static void lcd_tune_menu()
     }
 
     SETTINGS_FANS_CHECK();
+#if defined(TMC2130) || defined(MOTOR_CURRENT_PWM_XY_PIN)
     SETTINGS_SILENT_MODE();
+#endif
     SETTINGS_SOUND;
 #ifdef LCD_BL_PIN
     if (backlightSupport)
