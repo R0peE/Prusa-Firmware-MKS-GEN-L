@@ -213,8 +213,10 @@ bool lcd_wait_for_pinda(float temp);
 char reset_menu();
 uint8_t choose_menu_P(const char *header, const char *item, const char *last_item = nullptr);
 
+#if !defined(DISABLE_PINDA_TEMP_COMPENSATION)
 void lcd_calibrate_pinda();
 void lcd_temp_calibration_set();
+#endif
 
 #if (LANG_MODE != 0)
 void lcd_language();
