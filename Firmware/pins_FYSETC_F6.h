@@ -75,7 +75,7 @@
 #define SDPOWER             -1
 #define SDSS                53
 #define LED_PIN             13  // ???
-#define FAN_PIN             45
+#define FAN_PIN             44 // PL5: part-cooling fan (FAN0)
 #define FAN_1_PIN           -1
 #define PS_ON_PIN           -1
 #define SUICIDE_PIN         -1  // PIN that has to be turned on right after start, to keep power flowing.
@@ -89,15 +89,15 @@
 #define LCD_PINS_D7         29
 
 //buttons are directly attached using AUX-2
-#define BTN_EN1             33
-#define BTN_EN2             31
+#define BTN_EN1             31
+#define BTN_EN2             33
 #define BTN_ENC             35
 #define KILL_PIN            41
 #define SDCARDDETECT        49
 
 //#define TACH_0              -1 // !!! changed from 81 (EINY03)
 //#define TACH_1                 80 
-#define IR_SENSOR_PIN       15  // idler sensor @PK0 (digital pin 62/A8)
+#define IR_SENSOR_PIN       62  // idler sensor @PK0 (digital pin 62/A8)
 
 // This should be long enough to safely exit the bootloader when it uses the default timeout (~1-2s)
 #define WATCHDOG_SOFT_RESET_VALUE WDTO_2S
