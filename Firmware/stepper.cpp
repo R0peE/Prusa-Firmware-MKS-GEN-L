@@ -1541,6 +1541,7 @@ void microstep_init()
   #endif
 }
 
+#if defined(X_MS1_PIN) && X_MS1_PIN > -1
 void microstep_ms(uint8_t driver, int8_t ms1, int8_t ms2)
 {
   if(ms1 > -1) switch(driver)
@@ -1598,4 +1599,5 @@ void microstep_readings()
       SERIAL_PROTOCOLLN( READ(E1_MS2_PIN));
       #endif
 }
+#endif // defined(X_MS1_PIN) && X_MS1_PIN > -1
 #endif //!TMC2130
