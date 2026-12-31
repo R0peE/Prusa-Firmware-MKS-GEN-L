@@ -813,7 +813,10 @@ void soft_pwm_init()
   }
 #endif //AMBIENT_MAXTEMP
 
-  timer0_init(); //enables the heatbed timer.
+  // The stock heatbed PWM automaton uses Timer0/OC0B (D4). Boards with
+  // OLD_BED_HEATER drive their actual bed pin from the Timer2 software-PWM
+  // path instead, so timer0_init() only disables the unused OC0B bed output.
+  timer0_init();
 
   // timer2 already enabled earlier in the code
   // now enable the COMPB temperature interrupt
@@ -1151,18 +1154,23 @@ FORCE_INLINE static void soft_pwm_core()
 
 /* MKS */
 #if defined(OLD_BED_HEATER) && defined(HEATER_BED_PIN) && HEATER_BED_PIN > -1
-  
+
   static unsigned char soft_pwm_b;
 
-  if (pwm_count == 0)
+  // Match the stock heatbed PWM automaton's MBL behavior: freeze the
+  // physical bed output in its current state while bedPWMDisabled is set.
+  if (!bedPWMDisabled)
   {
-    soft_pwm_b = soft_pwm_bed;
-    if(soft_pwm_b > 0) WRITE(HEATER_BED_PIN,1); else WRITE(HEATER_BED_PIN,0);
-  }
+    if (pwm_count == 0)
+    {
+      soft_pwm_b = soft_pwm_bed;
+      if(soft_pwm_b > 0) WRITE(HEATER_BED_PIN,1); else WRITE(HEATER_BED_PIN,0);
+    }
 
-  if(soft_pwm_b < pwm_count)
-  {
-    WRITE(HEATER_BED_PIN,0);
+    if(soft_pwm_b < pwm_count)
+    {
+      WRITE(HEATER_BED_PIN,0);
+    }
   }
 #endif
 /* MKS */
