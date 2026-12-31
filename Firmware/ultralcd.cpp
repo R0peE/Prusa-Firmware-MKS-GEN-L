@@ -6447,6 +6447,7 @@ static bool lcd_selfcheck_axis(int _axis, int _travel)
 	}
 
 	do {
+        if (planner_aborted) return false;
 		current_position[_axis] = current_position[_axis] - 1;
 
 		plan_buffer_line_curposXYZE(manual_feedrate[0] / 60);
@@ -6539,6 +6540,7 @@ static bool lcd_selfcheck_pulleys(int axis)
 	unsigned long timeout_counter;
 	refresh_cmd_timeout();
 	manage_inactivity(true);
+    if (planner_aborted) return false;
 
 	if (axis == 0) move = 50; //X_AXIS
 	else move = 50; //Y_AXIS
@@ -6548,6 +6550,7 @@ static bool lcd_selfcheck_pulleys(int axis)
 	current_position[axis] += 2;
 	plan_buffer_line_curposXYZE(manual_feedrate[0] / 60);
 	for (i = 0; i < 5; i++) {
+        if (planner_aborted) return false;
 		refresh_cmd_timeout();
 		current_position[axis] = current_position[axis] + move;
 #ifdef MOTOR_CURRENT_PWM_XY_PIN
