@@ -251,9 +251,9 @@ float __attribute__((noinline)) get_feedrate_mm_s(const float feedrate_mm_min);
 
 #ifdef TMC2130
 void check_Z_crash(void);
-void homeaxis(uint8_t axis, uint8_t cnt = 1, uint8_t* pstep = 0);
+bool homeaxis(uint8_t axis, uint8_t cnt = 1, uint8_t* pstep = 0);
 #else
-void homeaxis(uint8_t axis, uint8_t cnt = 1);
+bool homeaxis(uint8_t axis, uint8_t cnt = 1);
 #endif //TMC2130
 
 #ifdef FWRETRACT
