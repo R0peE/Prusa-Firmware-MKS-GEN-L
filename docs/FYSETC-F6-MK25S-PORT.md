@@ -398,9 +398,7 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - LCD file selection validates the selected G-code tail, then queues M23 and M24. M23 opens the filtered G-code file; M24 checks filament presence, resets per-print statistics for a fresh file, marks the card as printing and starts the print timer. The optional MMU-specific filament handling remains conditional on MMU2 being enabled.
 - Pause uses the common RAM save/restore path. Before aborting the planner, it snapshots the SD byte position and subtracts commands already buffered in the planner and command queue. It then stops SD streaming without closing the open file. Resume restores the saved position, re-enables SD streaming, restores temperatures/fan/motion state and continues. This is the intended pause/resume mechanism and has no TMC2130 dependency.
 - Stop/abort clears the saved-print state and aborts planner/command-queue work; the LCD stop sequence performs the finishing/cooldown path. Normal SD completion synchronizes motion, closes the file, marks the printer state as SDPrintingFinished and applies the configured stepper-release behavior.
-- **SD-card release now aborts an SD print that is actively streaming or paused with an SD-origin saved state.** Before clearing the card's mounted/printing flags, `CardReader::release()` calls the existing `print_stop(true)` path. The paused case is detected through `saved_printing` plus `saved_printing_type == PowerPanic::PRINT_TYPE_SD`, because the normal pause path has already cleared `sdprinting`. This covers both physical card-detect removal and an explicit M22 release.
-- The abort uses the normal conditional-stop sequence, not the immediate thermal-fault stop: it cancels saved-print recovery, aborts the planner and command queue, closes the selected file, and schedules the normal stop-finish handler. Once queued motion is drained, that handler stops the print timer, saves statistics, performs its configured finishing/park sequence when position is valid, and requests cooldown. Heater targets are therefore not guaranteed to go to zero at the instant the card is removed; card removal is still not an emergency-stop mechanism. Use the printer's kill/emergency path for an immediate emergency stop.
-- Releasing the card while idle or with only a file selected still performs the lightweight release operation. The SD lifecycle remains generic firmware behavior and independent of the F6 stepper driver protocol. It still needs physical testing with a known-good card: select/start, pause/resume from LCD and M25/M24, abort from LCD and M603, remove the card while idle, remove it during a supervised active SD print, remove it during a supervised paused SD print, and normal end-of-file completion. Do not test by interrupting a first heater or motion validation run.
+- No F6-specific change was made to `CardReader::release()` or SD-card removal semantics. Preserve the existing Prusa behavior; do not use card removal as an emergency stop. Validate ordinary card insertion, file selection, printing, pause/resume and end-of-file handling with a known-good card.
 
 ## Final F6 pin-map/source cross-check
 
@@ -496,12 +494,10 @@ A cross-reference of EEPROM_PINDA_TEMP_COMPENSATION shows that its runtime inter
 - F6 now defines `DISABLE_PINDA_TEMP_COMPENSATION`. This compile-time target guard removes the thermistor-less G80 preheat/retry sequence and the post-mesh application of legacy bed-temperature-based PINDA Z offsets; the helper routines are not compiled for this target. The EEPROM fields and layout remain unchanged for compatibility, but `EEPROM_TEMP_CAL_ACTIVE` and old `EEPROM_PROBE_TEMP_SHIFT` values are ignored by F6. Other board variants retain their existing no-thermistor compensation behaviour. SuperPINDA's own internal temperature compensation remains responsible for probe stability.
 
 
-## Stepper GPIO startup latch ordering
+## Stepper startup behavior
 
-- The shared `st_init()` path now writes the intended inactive state to each driver-enable pin before switching it to output. This avoids the brief active-low enable window that could occur when an output pin's reset-default low latch was exposed before the previous initialization code wrote HIGH.
-- STEP pins (including optional secondary/debug step pins) now have their configured idle level written before changing direction to output. X/Y/Z DIR pins likewise preload their configured inversion level before output enable; the legacy E direction pin has no corresponding inversion macro in this firmware and retains its original output initialization.
-- These are latch-ordering changes only; enable polarity, direction inversion, step polarity, timer scheduling and motion planning are unchanged. The F6's drivers should remain disabled during initialization.
-- This is not a substitute for checking driver-enable polarity on the actual F6/carrier combination. First power-on validation should confirm all four drivers remain disabled until a commanded move, and that no axis twitches during reset or startup.
+- The shared Prusa `st_init()` sequence is preserved; no F6-specific rewrite of stepper initialization is required. The F6 uses the existing active-low driver-enable logic and the board's normal STEP/DIR interface.
+- On first power-up, verify that all four drivers remain disabled until a commanded move and that no axis twitches during reset/startup. This is a hardware check, not a reason to alter the shared initialization sequence without evidence.
 
 
 
@@ -531,30 +527,22 @@ These findings are source-level behaviour checks. They do not establish safe har
 
 
 
-## Runtime audit: MBL interruption, pause/resume and filament change
+## Runtime audit: MBL, pause/resume and filament change
 
-- G80 requires known XYZ positions. It queues G28 and re-queues G80 when positions are unknown. The mesh-leveling activity flag is now set only after that homing prerequisite is satisfied, so an interrupted prerequisite homing cycle cannot leave the global MBL flag stuck active.
-- During the G80 probing loop, an interrupted XY move can set `planner_aborted`. The abort return now restores the endstop-move feedrate/feedmultiply state, clears `mesh_bed_leveling_flag`, restores the keepalive state and LCD custom-message state before returning. Previously this early return restored only the LCD message and could leave runtime MBL/endstop-move state stale after a stop.
-- The ordinary G80 success path still restores endstop-move settings, applies babystepping and bed corrections, activates the mesh, and clears the MBL activity flag at the common exit. The probe-failure path retains its existing one-retry/manual Z-alignment recovery policy; no new recovery policy was introduced.
+- G80 requires known XYZ positions. It queues G28 and re-queues G80 when positions are unknown. The existing Prusa mesh-leveling and probe-failure recovery logic is retained unchanged; no F6-specific G80 abort/recovery rewrite is required.
+- The normal G80 path performs the stock mesh probing and activation sequence. F6-specific validation is limited to confirming SuperPINDA input behavior, probe offsets, Z motion and successful completion of the MK25S 7x7 mesh.
 - LCD/SD pause uses `stop_and_save_print_to_ram()`: it snapshots the SD byte position or host line number while subtracting commands already buffered in the planner and command queue, aborts planned motion, clears queued commands, records the current position/temperature/fan/feed state, and marks the print as saved. Resume first checks thermal/fan errors, restores targets and fan state, moves back to the saved position, restores the SD/host stream position, clears the saved state and UVLO markers, then returns control to the main loop.
 - The USB pause menu is a host-mediated pause request; it does not create the same internal saved-position snapshot until the host sends the firmware pause command. The LCD/SD pause path is therefore not interchangeable with an external host pause handshake.
 - M600 takes a partial in-RAM print-state backup before its filament-change moves and clears that partial backup after returning to the print position. When invoked while an existing print pause is active, it uses the already-saved print state and preserves the paused state rather than automatically resuming the job. The routine restores the original E coordinate, XY/Z position and feed multiplier after the filament operation. This is source-level behaviour; MMU-specific sequences and physical filament sensor behaviour remain hardware-dependent.
 - Normal print stop cancels saved-print state, aborts planner/queue motion, closes an open SD file, disables mesh compensation and schedules the main-loop stop-finish sequence. The finish sequence performs the normal park/cooldown and stepper-release actions. Hard thermal stop is intentionally different: heater outputs are shut down immediately and the planner is hard-aborted; recoverable thermal faults may create an internal pause, while fatal faults stop without recovery.
-- No changes were made to pause/resume sequencing, M600 motion, host handshake, or thermal-stop policy in this audit. The only runtime code changes are the G80 stale-state cleanup described above.
+- No F6-specific changes were made to pause/resume sequencing, M600 motion, host handshake, or thermal-stop policy. These remain inherited Prusa behavior and should be validated on the actual F6 hardware.
 
 ### Runtime validation still required
 
-1. Interrupt G80 during a commanded XY travel using a controlled stop; confirm the LCD returns to normal and subsequent homing/G80 can be started without a stale busy/MBL state.
+1. Run a normal G80 mesh calibration after supervised homing and verify all MK25S 7x7 points complete with repeatable SuperPINDA triggering.
 2. Run a supervised SD pause/resume and verify the resumed toolpath continues from the expected location without a duplicated or skipped segment.
 3. Exercise host-mediated pause/resume separately from LCD pause/resume.
 4. Exercise M600 during an SD print and while already paused; verify the print remains paused in the latter case and that E/XY/Z return to the expected position.
 5. Trigger a controlled thermal-fault simulation only through a safe test procedure; confirm recoverable thermal pause and fatal thermal shutdown remain distinct.
 
 These checks have not been performed on the physical F6 printer. CI compilation does not validate motion-state recovery or physical stop timing.
-
-
-### Homing interruption limitation identified
-
-- The G28 implementation sets `homing_flag` before its homing sequence and clears it only on the normal exit path. Its internal synchronized moves do not consistently test `planner_aborted` before continuing with subsequent homing operations.
-- Therefore, a stop or thermal interruption during G28 may leave homing-related state or position assumptions requiring further review. This is separate from the G80 abort cleanup fixed above. No speculative G28 control-flow change was made in this pass because safely unwinding homing also requires restoring the temporarily disabled mesh transform, endstop state, feedrate state and known-position flags.
-- Treat an interrupted G28 as an invalid-position event: do not continue printing or calibration. Resolve the cause, inspect endstop/probe state, and perform a fresh supervised homing sequence before relying on coordinates.
