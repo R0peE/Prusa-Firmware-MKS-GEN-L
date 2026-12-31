@@ -20,7 +20,7 @@ void timer0_init(void)
 	// OLD_BED_HEATER uses the Timer2 software-PWM path to drive the actual
 	// bed MOSFET input. Timer0/OC0B is D4 on the ATmega2560, not this board's
 	// bed output (D8). Leave OC0B disconnected and disable the heatbed ISR;
-	// preserve the Arduino core's Timer0 timebase configuration.
+	// leave the Arduino Timer0 counter configuration untouched; firmware timekeeping uses Timer2.
 	TCCR0A &= ~(_BV(COM0B1) | _BV(COM0B0));
 	TIMSK0 &= ~_BV(TOIE0);
 #else
