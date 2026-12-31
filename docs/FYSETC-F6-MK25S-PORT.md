@@ -551,3 +551,10 @@ These findings are source-level behaviour checks. They do not establish safe har
 5. Trigger a controlled thermal-fault simulation only through a safe test procedure; confirm recoverable thermal pause and fatal thermal shutdown remain distinct.
 
 These checks have not been performed on the physical F6 printer. CI compilation does not validate motion-state recovery or physical stop timing.
+
+
+### Homing interruption limitation identified
+
+- The G28 implementation sets `homing_flag` before its homing sequence and clears it only on the normal exit path. Its internal synchronized moves do not consistently test `planner_aborted` before continuing with subsequent homing operations.
+- Therefore, a stop or thermal interruption during G28 may leave homing-related state or position assumptions requiring further review. This is separate from the G80 abort cleanup fixed above. No speculative G28 control-flow change was made in this pass because safely unwinding homing also requires restoring the temporarily disabled mesh transform, endstop state, feedrate state and known-position flags.
+- Treat an interrupted G28 as an invalid-position event: do not continue printing or calibration. Resolve the cause, inspect endstop/probe state, and perform a fresh supervised homing sequence before relying on coordinates.
